@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    -webkit-tap-highlight-color: transparent;
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    font-weight: 400;
+  }
+  :focus-visible {
+    outline: 1.5px solid #c98b8b;
+    outline-offset: 3px;
+    border-radius: 999px;
+  }
+  input[type='range'] {
+    accent-color: #c98b8b;
+  }
+}
+
+@layer components {
+  .pill {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-6 py-2.5 text-[13px] font-medium tracking-wide
+      transition duration-300 ease-out disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .pill-fill {
+    @apply pill bg-blush text-ink shadow-soft hover:-translate-y-0.5 hover:bg-blush-deep hover:shadow-lift;
+  }
+  .pill-dark {
+    @apply pill bg-ink text-paper shadow-soft hover:-translate-y-0.5 hover:shadow-lift;
+  }
+  .pill-line {
+    @apply pill border border-line bg-white/60 text-ink hover:-translate-y-0.5 hover:border-rose/50 hover:shadow-soft;
+  }
+  .pill-text {
+    @apply pill px-3 text-ink-soft hover:text-ink;
+  }
+  .icon-btn {
+    @apply grid h-9 w-9 place-items-center rounded-full text-ink-soft transition hover:bg-linen hover:text-ink;
+  }
+  .label {
+    @apply text-[10px] font-medium uppercase tracking-[0.22em] text-ink-mute;
+  }
+  .seg {
+    @apply flex rounded-full border border-line bg-white/70 p-1;
+  }
+  .seg-item {
+    @apply flex-1 rounded-full px-3 py-1.5 text-[12px] text-ink-soft transition;
+  }
+  .seg-item[aria-checked='true'],
+  .seg-item[aria-selected='true'],
+  .seg-item[aria-pressed='true'] {
+    @apply bg-blush text-ink shadow-soft;
+  }
+  .checkerboard {
+    background-color: #f3eee9;
+    background-image:
+      linear-gradient(45deg, #e8e1da 25%, transparent 25%),
+      linear-gradient(-45deg, #e8e1da 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #e8e1da 75%),
+      linear-gradient(-45deg, transparent 75%, #e8e1da 75%);
+    background-size: 16px 16px;
+    background-position:
+      0 0,
+      0 8px,
+      8px -8px,
+      -8px 0;
+  }
+}
+
+/* Very subtle paper grain */
+.grain::after {
+  content: '';
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.23  0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Countdown ring fills over exactly one second */
+.countdown-ring {
+  stroke-dashoffset: 1;
+  animation: ring-fill 1s linear forwards;
+}
+@keyframes ring-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
