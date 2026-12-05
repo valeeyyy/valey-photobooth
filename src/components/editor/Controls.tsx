@@ -1,9 +1,9 @@
-import { ImagePlus, Trash2, X } from 'lucide-react';
-import type { ChangeEvent, ReactNode } from 'react';
+import type { ChangeEvent, CSSProperties, ReactNode } from 'react';
 import { FORMAT_INFO, STAMP_FONTS, type DateStamp, type Format, type StampFont } from '../../lib/compose';
 import { FILTERS, type FilterId } from '../../lib/filters';
 import { CATEGORIES, PAPER_LIST, paperSwatchStyle, type PaperId } from '../../lib/patterns';
-import { STICKER_KINDS, STICKER_SVGS, stickerDataUrl, type Sticker, type StickerKind } from '../../lib/stickers';
+import { STICKER_KINDS, stickerLabel, stickerUrl, type Sticker, type StickerKind } from '../../lib/stickers';
+import { PxIcon } from '../ui';
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -22,18 +22,19 @@ function Seg<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { id: T; label: string; style?: React.CSSProperties }[];
+  options: { id: T; label: string; style?: CSSProperties }[];
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.id}
           type="button"
           role="radio"
           aria-checked={value === o.id}
-          className="seg-item"
+          className="pxchip min-w-[64px] flex-1"
+          data-sfx="select"
           style={o.style}
           onClick={() => onChange(o.id)}
         >
@@ -51,12 +52,11 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      data-sfx="select"
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-10 rounded-full transition ${checked ? 'bg-rose' : 'bg-line'}`}
+      className="pxchip w-[68px] shrink-0 text-[12px]"
     >
-      <span
-        className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all duration-300 ${checked ? 'left-5' : 'left-1'}`}
-      />
+      {checked ? 'On' : 'Off'}
     </button>
   );
 }
@@ -99,7 +99,7 @@ export function LayoutPanel({
         />
       </Group>
       <Group label="Date">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Switch checked={stamp.show} onChange={(show) => onStamp({ ...stamp, show })} label="Show date stamp" />
           <input
             type="text"
@@ -108,7 +108,7 @@ export function LayoutPanel({
             value={stamp.text}
             disabled={!stamp.show}
             onChange={(e) => onStamp({ ...stamp, text: e.target.value })}
-            className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2 text-[13px] text-ink focus:border-rose focus:outline-none disabled:opacity-40"
+            className="pxinput min-w-0 flex-1 text-[14px] disabled:opacity-40"
           />
         </div>
         <div className={stamp.show ? '' : 'pointer-events-none opacity-40'}>
@@ -122,7 +122,7 @@ export function LayoutPanel({
               style: {
                 fontFamily: STAMP_FONTS[id].css.match(/px (.*)$/)?.[1],
                 fontStyle: id === 'serif' ? 'italic' : undefined,
-                fontSize: id === 'script' ? 15 : id === 'serif' ? 14 : 12,
+                fontSize: id === 'script' ? 16 : id === 'serif' ? 15 : 13,
               },
             }))}
           />
@@ -138,7 +138,7 @@ function Swatches({ value, onChange }: { value: PaperId | null; onChange: (id: P
     <div className="space-y-6">
       {CATEGORIES.map((cat) => (
         <Group key={cat} label={cat}>
-          <div className="grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-5">
+          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 lg:grid-cols-5">
             {PAPER_LIST.filter((p) => p.category === cat).map((p) => (
               <button
                 key={p.id}
@@ -146,12 +146,15 @@ function Swatches({ value, onChange }: { value: PaperId | null; onChange: (id: P
                 aria-pressed={value === p.id}
                 aria-label={p.label}
                 title={p.label}
+                data-sfx="select"
                 onClick={() => onChange(p.id)}
-                className={`aspect-square rounded-xl border transition duration-300 hover:-translate-y-0.5 ${
-                  value === p.id ? 'border-transparent ring-2 ring-rose ring-offset-2' : 'border-line'
-                }`}
+                className="pxtile relative aspect-square"
                 style={paperSwatchStyle(p.id)}
-              />
+              >
+                {value === p.id && (
+                  <img src="/assets/icons/heart.png" alt="" className="px absolute -right-2 -top-2 w-4 drop-shadow-[1px_1px_0_#fff]" />
+                )}
+              </button>
             ))}
           </div>
         </Group>
@@ -187,7 +190,7 @@ export function BackgroundPanel({
     e.target.value = '';
   };
   return (
-    <div className={`space-y-6 transition ${disabled ? 'opacity-50' : ''}`}>
+    <div className={`space-y-6 transition ${disabled ? 'opacity-60' : ''}`}>
       <Group label="Upload">
         <div className="flex items-center gap-2">
           {customUrl && (
@@ -195,19 +198,19 @@ export function BackgroundPanel({
               type="button"
               aria-pressed={value === null}
               aria-label="Use uploaded image"
+              data-sfx="select"
               onClick={onUseCustom}
-              className={`h-11 w-11 overflow-hidden rounded-xl border ${value === null ? 'ring-2 ring-rose ring-offset-2' : 'border-line'}`}
-            >
-              <img src={customUrl} alt="" className="h-full w-full object-cover" />
-            </button>
+              className="pxtile h-12 w-12 overflow-hidden"
+              style={{ backgroundImage: `url(${customUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+            />
           )}
-          <label className="pill-line cursor-pointer px-4 focus-within:outline focus-within:outline-1 focus-within:outline-rose">
+          <label className="pxchip cursor-pointer px-2 focus-within:outline focus-within:outline-2 focus-within:outline-rose-dark" data-sfx="tap">
             <input type="file" accept="image/*" className="sr-only" onChange={onFile} />
-            <ImagePlus size={14} strokeWidth={1.5} /> Image
+            <PxIcon name="image" size={16} /> Image
           </label>
           {customUrl && (
-            <button type="button" className="icon-btn" onClick={onClearUpload} aria-label="Remove uploaded image">
-              <X size={16} strokeWidth={1.5} />
+            <button type="button" className="pxicon h-9 w-9" onClick={onClearUpload} aria-label="Remove uploaded image">
+              <PxIcon name="close" size={18} />
             </button>
           )}
         </div>
@@ -235,20 +238,15 @@ export function FilterPanel({
 }) {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-4">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
         {FILTERS.map((f) => {
           const active = f.id === filterId;
           return (
-            <button key={f.id} type="button" aria-pressed={active} onClick={() => onFilter(f.id)} className="group text-left">
-              <span
-                className={`block overflow-hidden rounded-lg bg-linen transition ${
-                  active ? 'ring-2 ring-rose ring-offset-2' : 'group-hover:opacity-90'
-                }`}
-                style={{ aspectRatio: String(aspect) }}
-              >
-                {thumbs[f.id] && <img src={thumbs[f.id]} alt="" className="h-full w-full object-cover" />}
+            <button key={f.id} type="button" aria-pressed={active} data-sfx="select" onClick={() => onFilter(f.id)} className="group text-left">
+              <span data-on={active} className="pxtile block overflow-hidden bg-blush" style={{ aspectRatio: String(aspect) }}>
+                {thumbs[f.id] && <img src={thumbs[f.id]} alt="" className="h-full w-full object-cover" style={{ imageRendering: 'auto' }} />}
               </span>
-              <span className={`mt-1.5 block truncate text-[10.5px] ${active ? 'text-ink' : 'text-ink-mute'}`}>{f.name}</span>
+              <span className={`mt-1 block truncate text-[11px] ${active ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{f.name}</span>
             </button>
           );
         })}
@@ -263,9 +261,9 @@ export function FilterPanel({
             aria-label="Filter intensity"
             disabled={filterId === 'original'}
             onChange={(e) => onIntensity(Number(e.target.value))}
-            className="flex-1 disabled:opacity-40"
+            className="pxrange flex-1"
           />
-          <span className="w-9 text-right text-[11px] tabular-nums text-ink-mute">{intensity}</span>
+          <span className="w-9 text-right text-[12px] tabular-nums text-ink-soft">{intensity}</span>
         </div>
       </Group>
     </div>
@@ -290,21 +288,6 @@ export function StickerPanel({
 }) {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-5 gap-2">
-        {STICKER_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => onAdd(k)}
-            aria-label={`Add ${STICKER_SVGS[k].label} sticker`}
-            title={STICKER_SVGS[k].label}
-            className="grid aspect-square place-items-center rounded-xl border border-line bg-white p-2 transition duration-300 hover:-translate-y-0.5 hover:shadow-soft"
-          >
-            <img src={stickerDataUrl(k)} alt="" className="h-full w-full object-contain" />
-          </button>
-        ))}
-      </div>
-
       {selected && (
         <div className="space-y-4">
           <Group label="Size">
@@ -315,7 +298,7 @@ export function StickerPanel({
               value={selected.size}
               aria-label="Sticker size"
               onChange={(e) => onChange(selected.id, { size: Number(e.target.value) })}
-              className="w-full"
+              className="pxrange w-full"
             />
           </Group>
           <Group label="Rotate">
@@ -326,17 +309,40 @@ export function StickerPanel({
               aria-label="Sticker rotation"
               value={Math.round((((selected.rotation * 180) / Math.PI + 540) % 360) - 180)}
               onChange={(e) => onChange(selected.id, { rotation: (Number(e.target.value) * Math.PI) / 180 })}
-              className="w-full"
+              className="pxrange w-full"
             />
           </Group>
-          <button type="button" className="pill-line px-4" onClick={() => onDelete(selected.id)}>
-            <Trash2 size={13} strokeWidth={1.5} /> Remove
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" className="pxchip px-2" data-sfx="none" onClick={() => onDelete(selected.id)}>
+              <PxIcon name="close" size={13} /> Remove
+            </button>
+            {stickers.length > 1 && (
+              <button type="button" className="pxlink" data-sfx="none" onClick={onClear}>
+                Clear all
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      {stickers.length > 1 && (
-        <button type="button" className="pill-text px-0 text-[12px]" onClick={onClear}>
+      <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8 lg:grid-cols-5">
+        {STICKER_KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => onAdd(k)}
+            aria-label={`Add ${stickerLabel(k)} sticker`}
+            title={stickerLabel(k)}
+            data-sfx="none"
+            className="pxtile grid aspect-square place-items-center bg-champagne p-1"
+          >
+            <img src={stickerUrl(k)} alt="" className="px max-h-full max-w-full object-contain" draggable={false} />
+          </button>
+        ))}
+      </div>
+
+      {!selected && stickers.length > 1 && (
+        <button type="button" className="pxlink px-0" data-sfx="none" onClick={onClear}>
           Clear all
         </button>
       )}

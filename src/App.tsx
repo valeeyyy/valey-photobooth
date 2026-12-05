@@ -10,10 +10,14 @@ import { Setup } from './components/Setup';
 import { useCamera } from './hooks/useCamera';
 import type { DateStamp } from './lib/compose';
 import { computeLayout, DEFAULT_LAYOUT, type LayoutConfig } from './lib/layout';
-import { unlockAudio } from './lib/sound';
+import { preloadUi } from './lib/assets';
+import { installButtonSounds, setMuted as setSfxMuted, unlockAudio } from './lib/sound';
 import { stampDate } from './lib/util';
 
 type Screen = 'landing' | 'setup' | 'booth' | 'printing' | 'editor';
+
+/** How much the pink veil softens the street scene on each screen. */
+const VEIL: Record<Screen, number> = { landing: 0, setup: 0.25, booth: 0.55, printing: 0.15, editor: 0.6 };
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('landing');
@@ -21,11 +25,17 @@ export default function App() {
   const [config, setConfig] = useState<LayoutConfig>(DEFAULT_LAYOUT);
   const layout = useMemo(() => computeLayout(config), [config]);
   const [photos, setPhotos] = useState<string[]>([]);
-  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'serif' }));
+  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'pixel' }));
   const [muted, setMuted] = useState(false);
   const camera = useCamera();
   // Set once the user has said yes in our own camera dialog this visit.
   const consented = useRef(false);
+
+  useEffect(() => {
+    void preloadUi();
+    return installButtonSounds();
+  }, []);
+  useEffect(() => setSfxMuted(muted), [muted]);
 
   const enterBooth = useCallback(async () => {
     const ok = await camera.start();
@@ -83,7 +93,9 @@ export default function App() {
   }, [screen]);
 
   return (
-    <div className="grain relative flex min-h-[100dvh] flex-col overflow-x-hidden">
+    <div className="relative flex min-h-[100dvh] flex-col overflow-x-hidden">
+      <div className="scene" aria-hidden="true" />
+      <div className="scene-veil" style={{ opacity: VEIL[screen] }} aria-hidden="true" />
       <Header muted={muted} onToggleMute={() => setMuted((m) => !m)} onHome={screen === 'landing' ? undefined : goHome} />
 
       <main className="relative z-10 flex flex-1 flex-col">
@@ -94,19 +106,18 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
           >
             {screen === 'landing' && <Landing onStart={() => setScreen('setup')} />}
             {screen === 'setup' && <Setup value={config} onChange={setConfig} onContinue={requestCamera} />}
             {screen === 'booth' && camera.stream && (
-              <Booth stream={camera.stream} layout={layout} muted={muted} onComplete={handleShotsDone} />
+              <Booth stream={camera.stream} layout={layout} onComplete={handleShotsDone} />
             )}
             {screen === 'printing' && (
               <Printing
                 photos={photos}
                 layout={layout}
                 stamp={stamp}
-                muted={muted}
                 onRetake={() => {
                   setPhotos([]);
                   setScreen('setup');

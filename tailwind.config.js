@@ -3,26 +3,21 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // Sampled from the pixel-art assets
       colors: {
-        paper: '#FBF8F5',
-        linen: '#F4EEE8',
-        blush: { DEFAULT: '#F2D7D5', deep: '#E8C1BE' },
-        rose: { DEFAULT: '#C98B8B', dark: '#A86F70' },
-        champagne: '#D8C3A0',
-        ink: { DEFAULT: '#3B2F2A', soft: '#6E5F57', mute: '#A39389' },
-        line: '#E9E1DA',
+        paper: '#FFF4F8',
+        linen: '#FEEED5',
+        blush: { DEFAULT: '#FDD1E5', deep: '#FFAFCC' },
+        rose: { DEFAULT: '#E285A4', dark: '#9A3E67' },
+        berry: '#AE466B',
+        champagne: '#FFF8E8',
+        ink: { DEFAULT: '#6B2747', soft: '#8A3A5E', mute: '#C07A9A' },
+        line: '#F3C2D6',
       },
       fontFamily: {
-        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['"DM Mono"', 'ui-monospace', 'monospace'],
+        pixel: ['"Pixelify Sans"', 'ui-monospace', 'monospace'],
+        sans: ['"Pixelify Sans"', 'ui-monospace', 'monospace'],
       },
-      boxShadow: {
-        soft: '0 1px 2px rgba(59,47,42,.04), 0 8px 24px -8px rgba(59,47,42,.12)',
-        lift: '0 2px 4px rgba(59,47,42,.05), 0 14px 32px -10px rgba(59,47,42,.18)',
-        strip: '0 1px 2px rgba(59,47,42,.08), 0 10px 20px -6px rgba(59,47,42,.16), 0 30px 50px -20px rgba(59,47,42,.22)',
-      },
-      borderRadius: { card: '24px' },
     },
   },
   plugins: [],

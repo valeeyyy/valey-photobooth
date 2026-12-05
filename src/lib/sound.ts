@@ -1,10 +1,17 @@
 /**
- * Tiny synthesized sound effects (no audio files needed).
- * The AudioContext is created lazily on the first user gesture.
+ * Cute, quiet 8-bit sound effects, synthesized with Web Audio (no files).
+ * Everything goes through a soft low-pass and a low master volume so the
+ * sounds stay gentle. A global mute flag is set by the app.
  */
 let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let muted = false;
 
-function audio(): AudioContext | null {
+export function setMuted(m: boolean): void {
+  muted = m;
+}
+
+function audio(): { a: AudioContext; out: AudioNode } | null {
   if (typeof window === 'undefined') return null;
   if (!ctx) {
     const AC =
@@ -13,12 +20,19 @@ function audio(): AudioContext | null {
     if (!AC) return null;
     try {
       ctx = new AC();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3400;
+      lp.Q.value = 0.4;
+      master = ctx.createGain();
+      master.gain.value = 0.55;
+      master.connect(lp).connect(ctx.destination);
     } catch {
       return null;
     }
   }
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
-  return ctx;
+  return { a: ctx, out: master! };
 }
 
 /** Call from a click handler so mobile browsers allow audio later. */
@@ -26,53 +40,155 @@ export function unlockAudio(): void {
   audio();
 }
 
-function tone(freq: number, start: number, dur: number, vol: number, type: OscillatorType = 'sine') {
-  const a = audio();
-  if (!a) return;
-  const t0 = a.currentTime + start;
-  const o = a.createOscillator();
-  const g = a.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t0);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(a.destination);
-  o.start(t0);
-  o.stop(t0 + dur + 0.05);
+interface Note {
+  f: number; // start frequency
+  to?: number; // glide target
+  at?: number; // start offset (s)
+  d: number; // duration (s)
+  v?: number; // volume
+  type?: OscillatorType;
 }
 
-/** Soft countdown tick; the final "1" is a little higher. */
-export function playTick(n: number): void {
-  tone(n === 1 ? 1046 : 784, 0, 0.18, 0.05);
+function play(notes: Note[]): void {
+  if (muted) return;
+  const au = audio();
+  if (!au) return;
+  const { a, out } = au;
+  for (const n of notes) {
+    const t0 = a.currentTime + (n.at ?? 0);
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = n.type ?? 'triangle';
+    o.frequency.setValueAtTime(n.f, t0);
+    if (n.to) o.frequency.exponentialRampToValueAtTime(n.to, t0 + n.d * 0.9);
+    const v = n.v ?? 0.06;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.d);
+    o.connect(g).connect(out);
+    o.start(t0);
+    o.stop(t0 + n.d + 0.03);
+  }
 }
 
-/** A soft mechanical shutter: two filtered noise clicks. */
-export function playShutter(): void {
-  const a = audio();
-  if (!a) return;
-  const len = Math.floor(a.sampleRate * 0.09);
+function noise(at: number, d: number, freq: number, v: number): void {
+  if (muted) return;
+  const au = audio();
+  if (!au) return;
+  const { a, out } = au;
+  const len = Math.max(1, Math.floor(a.sampleRate * d));
   const buf = a.createBuffer(1, len, a.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-  [0, 0.085].forEach((offset, k) => {
-    const src = a.createBufferSource();
-    src.buffer = buf;
-    const bp = a.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = k === 0 ? 2400 : 1600;
-    bp.Q.value = 0.9;
-    const g = a.createGain();
-    g.gain.value = k === 0 ? 0.35 : 0.22;
-    src.connect(bp).connect(g).connect(a.destination);
-    src.start(a.currentTime + offset);
-  });
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const bp = a.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = freq;
+  bp.Q.value = 1.2;
+  const g = a.createGain();
+  g.gain.value = v;
+  src.connect(bp).connect(g).connect(out);
+  src.start(a.currentTime + at);
 }
 
-/** Little bell arpeggio for the reveal. */
-export function playChime(): void {
-  [1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
-    tone(f, i * 0.09, 0.9, 0.035, 'sine');
-    tone(f * 2, i * 0.09, 0.4, 0.01, 'triangle');
-  });
+let lastTap = 0;
+const throttle = (ms: number) => {
+  const now = performance.now();
+  if (now - lastTap < ms) return false;
+  lastTap = now;
+  return true;
+};
+
+export const sfx = {
+  /** Soft "pop" for ordinary buttons. */
+  tap() {
+    if (!throttle(45)) return;
+    play([{ f: 520, to: 880, d: 0.07, v: 0.05, type: 'sine' }]);
+  },
+  /** Two tiny blips for picking an option (chips, tabs, swatches). */
+  select() {
+    if (!throttle(45)) return;
+    play([
+      { f: 988, d: 0.05, v: 0.035, type: 'square' },
+      { f: 1319, at: 0.05, d: 0.07, v: 0.03, type: 'square' },
+    ]);
+  },
+  /** Countdown blip; rises 3 → 2 → 1. */
+  tick(n: number) {
+    const f = { 3: 659, 2: 784, 1: 1047 }[n] ?? 784;
+    play([
+      { f, d: 0.12, v: 0.05, type: 'square' },
+      { f: f * 2, d: 0.06, v: 0.012, type: 'sine' },
+    ]);
+  },
+  /** "Pi-chu!": a soft click with a little upward chirp. */
+  shutter() {
+    noise(0, 0.05, 2600, 0.18);
+    play([
+      { f: 1200, to: 2000, at: 0.02, d: 0.09, v: 0.045, type: 'triangle' },
+      { f: 1568, at: 0.11, d: 0.12, v: 0.035, type: 'sine' },
+    ]);
+  },
+  /** Sparkly arpeggio (start, landing). */
+  sparkle() {
+    [1319, 1568, 2093, 2637].forEach((f, i) => play([{ f, at: i * 0.06, d: 0.18, v: 0.03, type: 'triangle' }]));
+  },
+  /** The machine printing: a soft purr of tiny clicks. */
+  print() {
+    for (let i = 0; i < 8; i++) noise(i * 0.09, 0.035, 900 + (i % 2) * 300, 0.06);
+    play([{ f: 196, to: 262, d: 0.8, v: 0.025, type: 'triangle' }]);
+  },
+  /** Gentle downward swoosh as the strip drops. */
+  drop() {
+    play([{ f: 880, to: 330, d: 0.45, v: 0.03, type: 'sine' }]);
+  },
+  /** Ding-ding when the strip settles. */
+  chime() {
+    play([
+      { f: 1047, d: 0.5, v: 0.04, type: 'sine' },
+      { f: 1568, at: 0.12, d: 0.6, v: 0.035, type: 'sine' },
+      { f: 2093, at: 0.12, d: 0.3, v: 0.01, type: 'triangle' },
+    ]);
+  },
+  /** Bubbly pop when a sticker is placed. */
+  stickerAdd() {
+    play([{ f: 420, to: 1250, d: 0.1, v: 0.05, type: 'sine' }]);
+  },
+  /** Little downward boop when something is removed. */
+  remove() {
+    play([{ f: 900, to: 320, d: 0.12, v: 0.04, type: 'sine' }]);
+  },
+  /** Happy jingle after saving. */
+  saved() {
+    [1047, 1319, 1568, 2093].forEach((f, i) => play([{ f, at: i * 0.07, d: 0.16, v: 0.035, type: 'square' }]));
+  },
+  /** Soft bloop for popups. */
+  open() {
+    play([{ f: 660, to: 990, d: 0.12, v: 0.035, type: 'sine' }]);
+  },
+  /** Two soft descending notes for errors. */
+  error() {
+    play([
+      { f: 523, d: 0.12, v: 0.04, type: 'triangle' },
+      { f: 392, at: 0.12, d: 0.18, v: 0.04, type: 'triangle' },
+    ]);
+  },
+};
+
+/**
+ * Every button plays a soft tap, unless it opts out (data-sfx="none") or
+ * asks for the "select" blip (data-sfx="select"). Installed once by the app.
+ */
+export function installButtonSounds(): () => void {
+  const onClick = (e: MouseEvent) => {
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('button, label[data-sfx]');
+    if (!el || (el as HTMLButtonElement).disabled) return;
+    const kind = el.dataset.sfx;
+    if (kind === 'none') return;
+    if (kind === 'select') sfx.select();
+    else sfx.tap();
+  };
+  document.addEventListener('click', onClick, true);
+  return () => document.removeEventListener('click', onClick, true);
 }

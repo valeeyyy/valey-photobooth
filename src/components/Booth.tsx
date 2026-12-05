@@ -1,9 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { RotateCcw, ArrowRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureFrame } from '../lib/capture';
 import type { StripLayout } from '../lib/layout';
-import { playShutter, playTick } from '../lib/sound';
+import { ASSETS, iconUrl } from '../lib/assets';
+import { sfx } from '../lib/sound';
+import { PxIcon } from './ui';
 
 /** How long the review of each photo stays up before auto-continuing. */
 export const REVIEW_MS = 2500;
@@ -14,11 +15,10 @@ type Phase = { k: 'ready' } | { k: 'countdown'; n: number } | { k: 'review' } | 
 interface Props {
   stream: MediaStream;
   layout: StripLayout;
-  muted: boolean;
   onComplete: (photos: string[]) => void;
 }
 
-export function Booth({ stream, layout, muted, onComplete }: Props) {
+export function Booth({ stream, layout, onComplete }: Props) {
   const reduced = useReducedMotion();
   const shots = layout.config.cuts;
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -29,8 +29,7 @@ export function Booth({ stream, layout, muted, onComplete }: Props) {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>({ k: 'ready' });
   const [flashKey, setFlashKey] = useState(0);
-  const mutedRef = useRef(muted);
-  mutedRef.current = muted;
+  const [burst, setBurst] = useState(false);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -60,14 +59,16 @@ export function Booth({ stream, layout, muted, onComplete }: Props) {
       return next;
     });
     setFlashKey((k) => k + 1);
-    if (!mutedRef.current) playShutter();
+    setBurst(true);
+    setTimeout(() => setBurst(false), 800);
+    sfx.shutter();
     setPhase({ k: 'review' });
   }, [index, layout.aspect]);
 
   // Each countdown number lasts exactly one second.
   useEffect(() => {
     if (phase.k !== 'countdown') return;
-    if (!mutedRef.current) playTick(phase.n);
+    sfx.tick(phase.n);
     const t = setTimeout(() => {
       if (phase.n > 1) setPhase({ k: 'countdown', n: phase.n - 1 });
       else capture();
@@ -108,129 +109,143 @@ export function Booth({ stream, layout, muted, onComplete }: Props) {
   }, [phase.k, retake, next]);
 
   const current = photos[index];
-  // Fit the viewfinder in the viewport for any aspect ratio.
-  const width = `min(92vw, 760px, calc((100dvh - 230px) * ${layout.aspect.toFixed(4)}))`;
+  // Fit the framed viewfinder in the viewport for any aspect ratio.
+  const width = `min(calc(100vw - 80px), 720px, calc((100dvh - 290px) * ${layout.aspect.toFixed(4)}))`;
 
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-7 px-4 pb-10" aria-label="Camera">
+    <section className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pb-8" aria-label="Camera">
       <p className="sr-only" aria-live="assertive">
         {phase.k === 'countdown' ? String(phase.n) : phase.k === 'review' ? `Photo ${index + 1} taken` : ''}
       </p>
 
       <motion.div
-        className="relative overflow-hidden rounded-[20px] bg-linen shadow-lift"
-        style={{ width, aspectRatio: String(layout.aspect) }}
-        initial={{ opacity: 0, scale: 0.98 }}
+        className="pxpanel px-shadow"
+        initial={{ opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ type: 'spring', stiffness: 220, damping: 22 }}
       >
-        <video
-          ref={videoRef}
-          className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
-          playsInline
-          muted
-          autoPlay
-          aria-label="Live camera preview"
-        />
-        {!videoReady && <div className="absolute inset-0 animate-pulse bg-linen" />}
+        <div className="relative overflow-hidden bg-blush" style={{ width, aspectRatio: String(layout.aspect) }}>
+          <video
+            ref={videoRef}
+            className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
+            playsInline
+            muted
+            autoPlay
+            aria-label="Live camera preview"
+          />
+          {!videoReady && (
+            <div className="absolute inset-0 grid place-items-center bg-blush">
+              <img src={ASSETS.camera} alt="" className="px w-20 animate-pulse" />
+            </div>
+          )}
 
-        <AnimatePresence>
-          {phase.k === 'countdown' && (
-            <motion.div
-              key={`cd-${index}-${phase.n}`}
-              className="pointer-events-none absolute inset-0 grid place-items-center"
-              initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.15 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="relative grid h-28 w-28 place-items-center sm:h-32 sm:w-32">
-                <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden="true">
-                  <circle cx="50" cy="50" r="46" fill="rgba(251,248,245,.28)" stroke="rgba(255,255,255,.45)" strokeWidth="1" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="46"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    pathLength={1}
-                    strokeDasharray="1 1"
-                    className="countdown-ring"
+          <AnimatePresence>
+            {phase.k === 'countdown' && (
+              <motion.div
+                key={`cd-${index}-${phase.n}`}
+                className="pointer-events-none absolute inset-0 grid place-items-center"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: -8 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.25 }}
+                transition={reduced ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 16 }}
+              >
+                <img
+                  src={ASSETS.countdown[phase.n]}
+                  alt=""
+                  className="px w-[min(34%,160px)] drop-shadow-[4px_4px_0_rgba(107,39,71,.35)]"
+                  draggable={false}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {phase.k === 'review' && current && (
+              <motion.img
+                key={`rv-${index}-${flashKey}`}
+                src={current}
+                alt={`Photo ${index + 1}`}
+                className="absolute inset-0 h-full w-full object-cover"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+              />
+            )}
+          </AnimatePresence>
+
+          {/* pixel flash burst: spark → burst → big burst */}
+          <AnimatePresence>
+            {burst && !reduced && (
+              <motion.div key={`fx-${flashKey}`} className="pointer-events-none absolute inset-0" aria-hidden="true">
+                {ASSETS.flash.map((src, i) => (
+                  <motion.img
+                    key={src}
+                    src={src}
+                    alt=""
+                    className="px absolute left-1/2 top-1/2 w-[70%] -translate-x-1/2 -translate-y-1/2"
+                    initial={{ opacity: 0, scale: 0.5 }}
+                    animate={{ opacity: [0, 1, 0], scale: [0.5 + i * 0.2, 0.8 + i * 0.25, 1 + i * 0.25] }}
+                    transition={{ duration: 0.32, delay: i * 0.09, ease: 'easeOut' }}
                   />
-                </svg>
-                <span className="font-serif text-7xl font-light text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.25)]">
-                  {phase.n}
-                </span>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {phase.k === 'review' && current && (
-            <motion.img
-              key={`rv-${index}-${flashKey}`}
-              src={current}
-              alt={`Photo ${index + 1}`}
-              className="absolute inset-0 h-full w-full object-cover"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-            />
-          )}
-        </AnimatePresence>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </motion.div>
 
-      {/* progress dots: one per cut */}
-      <div className="flex items-center gap-2.5" aria-label={`Photo ${Math.min(index + 1, shots)} of ${shots}`}>
+      {/* progress: one heart per cut */}
+      <div className="flex items-center gap-2" aria-label={`Photo ${Math.min(index + 1, shots)} of ${shots}`}>
         {photos.map((p, i) => (
-          <motion.span
+          <motion.img
             key={i}
-            className="block h-1.5 rounded-full"
+            src={iconUrl('heart')}
+            alt=""
+            className="px w-6"
             animate={{
-              width: i === index && phase.k !== 'done' ? 22 : 6,
-              backgroundColor: p ? '#C98B8B' : i === index ? '#3B2F2A' : '#E0D6CE',
+              opacity: p ? 1 : i === index ? 0.9 : 0.35,
+              filter: p ? 'grayscale(0)' : i === index ? 'grayscale(0)' : 'grayscale(.8)',
+              y: i === index && phase.k !== 'done' && !p ? [0, -4, 0] : 0,
             }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ y: { duration: 0.9, repeat: Infinity, ease: 'easeInOut' }, default: { duration: 0.3 } }}
           />
         ))}
       </div>
 
-      <div className="flex h-11 items-center justify-center gap-2">
+      <div className="flex min-h-[64px] items-center justify-center gap-3 pt-3">
         <AnimatePresence mode="wait">
           {phase.k === 'ready' && (
             <motion.button
               key="start"
               type="button"
-              className="pill-dark px-10"
+              className="pxbtn"
               onClick={() => videoReady && setPhase({ k: 'countdown', n: COUNT_FROM })}
               disabled={!videoReady}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
             >
-              Start
+              <PxIcon name="camera" size={16} /> Start
             </motion.button>
           )}
           {phase.k === 'review' && (
             <motion.div
               key={`review-${index}`}
-              className="flex items-center gap-2"
-              initial={{ opacity: 0, y: 4 }}
+              className="flex items-center gap-3"
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
+              transition={{ duration: 0.25 }}
             >
-              <button type="button" className="pill-line" onClick={retake} aria-label={`Retake photo ${index + 1}`}>
-                <RotateCcw size={14} strokeWidth={1.5} /> Retake
+              <button type="button" className="pxbtn pxbtn-cream" onClick={retake} aria-label={`Retake photo ${index + 1}`}>
+                <PxIcon name="retake" size={15} /> Retake
               </button>
-              <button type="button" className="pill-fill relative overflow-hidden" onClick={next} autoFocus>
-                {index === shots - 1 ? 'Done' : 'Next'} <ArrowRight size={14} strokeWidth={1.5} />
+              <button type="button" className="pxbtn" onClick={next} autoFocus>
+                {index === shots - 1 ? 'Done' : 'Next'}
+                <PxIcon name={index === shots - 1 ? 'check' : 'arrow-right'} size={14} />
                 <motion.span
-                  className="absolute bottom-0 left-0 h-[2px] bg-rose/60"
+                  className="absolute -bottom-[3px] left-0 h-[3px] bg-rose-dark/50"
                   initial={{ width: '100%' }}
                   animate={{ width: '0%' }}
                   transition={{ duration: REVIEW_MS / 1000, ease: 'linear' }}
@@ -242,7 +257,7 @@ export function Booth({ stream, layout, muted, onComplete }: Props) {
         </AnimatePresence>
       </div>
 
-      {/* soft flash: ~150ms in, ~400ms out */}
+      {/* soft white flash: ~150ms in, ~400ms out */}
       <AnimatePresence>
         {flashKey > 0 && (
           <motion.div
@@ -250,8 +265,8 @@ export function Booth({ stream, layout, muted, onComplete }: Props) {
             aria-hidden="true"
             className="pointer-events-none fixed inset-0 z-[70] bg-white"
             initial={{ opacity: 0 }}
-            animate={{ opacity: reduced ? [0, 0.5, 0] : [0, 0.95, 0] }}
-            transition={{ duration: 0.55, times: [0, 0.27, 1], ease: 'easeOut' }}
+            animate={{ opacity: reduced ? [0, 0.4, 0] : [0, 0.85, 0] }}
+            transition={{ duration: 0.5, times: [0, 0.25, 1], ease: 'easeOut' }}
           />
         )}
       </AnimatePresence>

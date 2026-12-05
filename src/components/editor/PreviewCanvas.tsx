@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { getPlacement, outputSize, renderCanvas, type CanvasRenderOptions, type Format } from '../../lib/compose';
-import { STICKER_SVGS, type Sticker } from '../../lib/stickers';
+import { stickerAspect, stickerLabel, type Sticker } from '../../lib/stickers';
+import { PxIcon } from '../ui';
 
 interface Props {
   format: Format;
@@ -88,7 +89,8 @@ export function PreviewCanvas({ format, opts, selectedId, onSelect, onChange, on
       const sin = Math.sin(-s.rotation);
       const rx = dx * cos - dy * sin;
       const ry = dx * sin + dy * cos;
-      if (Math.abs(rx) <= s.size / 2 && Math.abs(ry) <= s.size / 2) return s;
+      const h = s.size / stickerAspect(s, opts.stickerImages[s.kind]);
+      if (Math.abs(rx) <= s.size / 2 && Math.abs(ry) <= h / 2) return s;
     }
     return null;
   };
@@ -175,7 +177,8 @@ export function PreviewCanvas({ format, opts, selectedId, onSelect, onChange, on
     ? {
         left: (place.x + sel.x * place.scale) * cssScale,
         top: (place.y + sel.y * place.scale) * cssScale,
-        size: sel.size * place.scale * cssScale,
+        w: sel.size * place.scale * cssScale,
+        h: (sel.size / stickerAspect(sel, opts.stickerImages[sel.kind])) * place.scale * cssScale,
       }
     : null;
 
@@ -195,7 +198,7 @@ export function PreviewCanvas({ format, opts, selectedId, onSelect, onChange, on
         aria-roledescription="photo strip preview"
         aria-label={
           sel
-            ? `${STICKER_SVGS[sel.kind].label} sticker selected. Arrows move, plus and minus resize, brackets rotate, Delete removes.`
+            ? `${stickerLabel(sel.kind)} sticker selected. Arrows move, plus and minus resize, brackets rotate, Delete removes.`
             : 'Strip preview'
         }
         onPointerDown={onPointerDown}
@@ -206,7 +209,8 @@ export function PreviewCanvas({ format, opts, selectedId, onSelect, onChange, on
       >
         <canvas
           ref={canvasRef}
-          className="absolute inset-0 h-full w-full shadow-strip"
+          className="absolute inset-0 h-full w-full"
+          style={{ boxShadow: '0 0 0 3px #9A3E67, 6px 6px 0 3px rgba(154,62,103,.25)' }}
           aria-hidden="true"
         />
         {sel && selBox && (
@@ -215,30 +219,32 @@ export function PreviewCanvas({ format, opts, selectedId, onSelect, onChange, on
             style={{
               left: selBox.left,
               top: selBox.top,
-              width: selBox.size,
-              height: selBox.size,
+              width: selBox.w,
+              height: selBox.h,
               transform: `translate(-50%, -50%) rotate(${sel.rotation}rad)`,
             }}
           >
-            <div className="absolute inset-0 rounded-md border border-dashed border-white shadow-[0_0_0_1px_rgba(59,47,42,.35)]" />
+            <div className="absolute -inset-1 border-2 border-dashed border-[#9A3E67] shadow-[0_0_0_2px_rgba(255,255,255,.8)]" />
             <button
               type="button"
               aria-label="Delete sticker"
-              className="pointer-events-auto absolute -right-3 -top-3 grid h-6 w-6 place-items-center rounded-full bg-white text-[11px] text-ink shadow-lift"
+              className="pointer-events-auto absolute -right-4 -top-4 grid h-8 w-8 place-items-center"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onDelete(sel.id)}
+              data-sfx="none"
               style={{ transform: `rotate(${-sel.rotation}rad)` }}
             >
-              ✕
+              <PxIcon name="close" size={22} className="drop-shadow-[1px_1px_0_#fff]" />
             </button>
             <button
               type="button"
               aria-label="Drag to resize and rotate sticker"
-              className="pointer-events-auto absolute -bottom-3 -right-3 grid h-6 w-6 cursor-nwse-resize place-items-center rounded-full bg-blush text-[11px] text-ink shadow-lift"
+              className="pointer-events-auto absolute -bottom-4 -right-4 grid h-8 w-8 cursor-nwse-resize place-items-center"
               style={{ touchAction: 'none', transform: `rotate(${-sel.rotation}rad)` }}
               onPointerDown={(e) => onHandleDown(e, sel)}
+              data-sfx="none"
             >
-              ⤡
+              <PxIcon name="sparkle" size={24} className="drop-shadow-[1px_1px_0_#fff]" />
             </button>
           </div>
         )}

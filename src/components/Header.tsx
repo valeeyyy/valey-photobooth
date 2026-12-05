@@ -1,4 +1,4 @@
-import { Volume2, VolumeX, X } from 'lucide-react';
+import { PxIcon } from './ui';
 
 interface Props {
   muted: boolean;
@@ -6,25 +6,27 @@ interface Props {
   onHome?: () => void;
 }
 
-/** Icon-only top bar. */
+/** Pixel icon top bar. */
 export function Header({ muted, onToggleMute, onHome }: Props) {
   return (
-    <header className="relative z-30 mx-auto flex w-full max-w-7xl items-center justify-between px-4 pt-4 sm:px-6">
-      <div className="h-9 w-9">
+    <header className="relative z-30 mx-auto flex w-full max-w-7xl items-center justify-between px-3 pt-3 sm:px-6">
+      <div className="h-11 w-11">
         {onHome && (
-          <button type="button" className="icon-btn" onClick={onHome} aria-label="Back to start">
-            <X size={18} strokeWidth={1.4} />
+          <button type="button" className="pxicon" onClick={onHome} aria-label="Back to start" title="Back to start">
+            <PxIcon name="close" size={26} />
           </button>
         )}
       </div>
       <button
         type="button"
-        className="icon-btn"
+        className="pxicon"
         onClick={onToggleMute}
         aria-pressed={!muted}
         aria-label={muted ? 'Turn sound on' : 'Mute sound'}
+        title={muted ? 'Sound off' : 'Sound on'}
+        data-sfx={muted ? undefined : 'none'}
       >
-        {muted ? <VolumeX size={18} strokeWidth={1.4} /> : <Volume2 size={18} strokeWidth={1.4} />}
+        <PxIcon name={muted ? 'sound-off' : 'sound-on'} size={26} />
       </button>
     </header>
   );

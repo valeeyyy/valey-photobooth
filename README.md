@@ -1,12 +1,12 @@
 # photobooth
 
-A minimal, soft-toned photobooth that runs entirely in the browser. Pick how many cuts you want and the orientation, take your photos, watch the strip drop and develop on a hanging rod, then style it with frames, filters, backgrounds, a date stamp and stickers. Download it as a transparent strip, a 4:5 portrait or a 9:16 story.
+A cute pixel-art photobooth that runs entirely in the browser. Walk up to the pink booth on a pixel street, pick how many cuts you want and the orientation, take your photos, watch the strip drop from a heart rod, then decorate it with frames, filters, backgrounds, a date stamp and pixel stickers. Download it as a transparent strip, a 4:5 portrait or a 9:16 story.
 
 **Your photos never leave your device.** There is no backend. Photos live in memory only and are never uploaded.
 
 ## Stack
 
-React 18, Vite, TypeScript, Tailwind CSS, Framer Motion, lucide-react icons and the Canvas 2D API.
+React 18, Vite, TypeScript, Tailwind CSS, Framer Motion and the Canvas 2D API. Sounds use the Web Audio API.
 
 ## Getting started
 
@@ -38,13 +38,50 @@ The static site is written to `dist/`.
 
 On Vercel or Netlify, use build command `npm run build` and output directory `dist`. Both serve over HTTPS, so the camera works without extra setup.
 
+## Pixel-art design
+
+All UI art comes from the pixel-art assets in `public/assets/`:
+
+- **Backgrounds:** the pink street scene is behind every screen, with a light pink veil on busy screens. The gingham-hearts tile is a frame and background option.
+- **Booth machine:** idle, flash and printing states.
+- **UI parts:** buttons (pink, cream, berry, blush, ivory, rose) and panels. They're drawn as 9-slices (`*-9.png`), so they can be any size without stretching the bow.
+- **Pixel icons:** used for every control.
+- **Countdown and flash:** sprite numbers for the 3‑2‑1 countdown, plus a flash burst.
+- **Rod and stickers:** the heart rod the strip hangs from, and 35 stickers.
+
+The font is Pixelify Sans.
+
+### How the images were made HD
+
+The original images were AI-style pixel art saved as JPEG. Each pixel was drawn at a non-integer size (about 5.7–9.4 screen pixels), with JPEG blur and a fake gray checkerboard instead of real transparency. Each one was processed like this, without redrawing anything:
+
+1. Find its true pixel grid by frequency analysis of the edges.
+2. Rebuild it at native size, taking one median color per art pixel.
+3. Remove the checkerboard or flat background with a flood fill that stops at the dark outlines, and clean the light halo.
+4. Slice sprite sheets into separate files.
+5. Scale up 8× with nearest-neighbor, so every pixel stays perfectly sharp. The gingham tile is 4× and stays seamless.
+
+The flash frames have soft glow, so their light was separated from the checkerboard instead.
+
+The renamed originals are kept in `design/originals/`.
+
+### Sounds
+
+Sounds are small 8-bit blips made with Web Audio, with no audio files. They play at a low volume behind a soft low-pass filter. The sound icon in the top right mutes everything.
+
+- **Buttons:** a soft pop for every button, and a two-note blip for picking an option.
+- **Booth:** a rising 3‑2‑1 tick, then a "pi-chu" shutter.
+- **Printing:** a printer purr, a swoosh as the strip drops, and a ding-ding when it lands.
+- **Stickers:** a bubbly pop when added, and a boop when removed.
+- **Other:** a sparkle jingle on Start and after saving, a bloop when a popup opens, and two soft notes for errors.
+
 ## Flow
 
-1. **Start.**
+1. **Start:** the booth flashes and sparkles.
 2. **Setup:** choose 1–4 cuts and Portrait or Landscape. With 4 cuts you can also pick a 2×2 Grid. A mini preview updates live.
 3. **Camera:** a small "Allow camera access?" card appears. The browser prompt (`getUserMedia`) runs only after you press Allow. If access fails, the card shows a short error and a "Try again" button.
 4. **Booth:** a 3-second countdown and flash for each photo. Each photo is shown briefly with Retake and Next buttons. The number of shots follows the cut count, and the photo shape follows the orientation: 4:3 in portrait, 3:4 in landscape, square in grid.
-5. **Print:** a thin rod appears, then the strip unrolls in about 3 s and settles with a small bounce. Each photo develops from pale cream, the strip sways, and a soft shadow fades in. Then Retake and Edit buttons appear.
+5. **Print:** the pixel booth prints for a moment, then the heart rod slides in and the strip unrolls in about 3 s with a small bounce. Each photo develops from pale pink, and the strip sways. Then Retake and Edit buttons appear.
 6. **Editor:** the preview sits on the left on desktop, with a side panel on the right. On phones the panel is a bottom sheet. Tabs: Layout · Frame · Filter · Background · Stickers.
 
 ## Project structure
@@ -54,27 +91,41 @@ src/
   App.tsx                   screen flow: landing → setup → camera card → booth → print → editor
   hooks/useCamera.ts        getUserMedia lifecycle, error mapping, stops all tracks
   components/
-    ui.tsx                  Modal (shared popup style), Toast, MiniStrip diagram
+    ui.tsx                  Modal (pixel panel popup), Toast, MiniStrip diagram, PxIcon
     Header.tsx              back-to-start and sound toggle icons
-    Landing.tsx             Start
+    Landing.tsx             pixel booth + Start
     Setup.tsx               cuts, orientation, live mini preview, Continue
     PermissionGate.tsx      "Allow camera access?" card with an error / Try again state
     Booth.tsx               mirrored live view, countdown, flash, capture, review/retake
-    Printing.tsx            rod, drop/unroll, develop, sway, Retake / Edit
+    Printing.tsx            booth prints, heart rod, drop/unroll, develop, sway, Retake / Edit
     editor/
       Editor.tsx            editor state, filter cache, export
       PreviewCanvas.tsx     high-DPI preview, sticker drag/scale/rotate/delete
       Controls.tsx          Layout, Frame, Filter, Background, Stickers panels
   lib/
+    assets.ts               asset paths, icon names, image preloading
     layout.ts               computeLayout(): strip size + photo slots for every cuts × orientation
     compose.ts              renderStrip() / renderCanvas(), used by BOTH preview and export
-    patterns.ts             46 frame papers in 4 categories (procedural, seamless)
+    patterns.ts             48 frame papers in 5 categories (2 pixel-art images + procedural, seamless)
     filters.ts              15 pixel-level filters
-    stickers.ts             10 SVG stickers
+    stickers.ts             35 pixel-art stickers
     capture.ts              frame grab → center crop to the slot aspect → JPEG
     export.ts               exact-resolution PNG, download, Web Share
-    sound.ts                synthesized tick / shutter / chime (Web Audio)
+    sound.ts                cute, quiet 8-bit sound effects + global button sounds (Web Audio)
     util.ts                 seeded PRNG, helpers, date formatting
+  index.css                 pixel UI: .pxbtn, .pxchip, .pxpanel, .pxmodal, .pxtile, .pxrange (9-slice border-image)
+
+public/assets/
+  backgrounds/              street.png, gingham-hearts.png
+  booth/                    booth-idle, booth-flash, booth-print, booth-machine
+  countdown/                countdown-3, countdown-2, countdown-1
+  decor/                    camera, heart-rod
+  effects/                  flash-spark, flash-burst, flash-burst-big
+  icons/                    19 icons (camera, retake, download, share, heart, sparkle, close, check, arrows, sound, image, magic-wand, sticker, grid, portrait, landscape, settings)
+  stickers/                 35 stickers (bow, bunny, cat, cherries, cupcake, heart-wings, love-letter, potion, ticket, …)
+  ui/                       button-*, button-*-9, button-*-bow, chip-*-9, panel, panel-9, panel-bow, label-plate, plate-9, plate-bow
+
+design/originals/           the 13 original images, renamed (street-background, booth-machine, icons, …)
 ```
 
 ## Strip layout
@@ -88,10 +139,11 @@ Measurements are in strip pixels (`src/lib/layout.ts`). Side padding is 44, the 
 | Grid (4 cuts) | 400 × 400 | 915 × 1003 |
 
 - **Corners:** photos can be sharp or slightly rounded.
-- **Date stamp:** optional and editable, defaulting to today as `dd.mm.yyyy`. Fonts: serif, mono, typewriter or script. Each frame sets its own stamp color. On busy patterns the stamp sits on a small white label.
+- **Date stamp:** optional and editable, defaulting to today as `dd.mm.yyyy`. Fonts: pixel (default), serif, mono, typewriter or script. Each frame sets its own stamp color. On busy patterns the stamp sits on a small white label.
 
 ## Frames
 
+- **Pixel:** pixel gingham hearts, pixel street.
 - **Solid:** white, cream, black, blush, baby blue, butter, sage, lavender, mocha, cherry.
 - **Patterns:** small and big dots; pink, red and blue gingham; thin, candy and pastel stripes; pastel and black/white checkerboard; hearts; cherries; tiny stars; ditsy floral; bows; leopard; cow; plaid; wavy; grid paper; lace.
 - **Aesthetic:** coquette, Y2K chrome, film negative, polaroid, kraft, newspaper, pastel gradient, sky, strawberry, cute icons.
@@ -104,7 +156,7 @@ Backgrounds use the same set, or an uploaded image.
 - **Preview matches export.** The preview canvas and the offscreen export canvas both call `renderCanvas(format, options)`. The preview only adds a `devicePixelRatio` transform, and canvas shadows are scaled to match.
 - **Exact output sizes.** Strip is the strip size from the table above, as a PNG with transparent corners. 4:5 is 1080 × 1350. 9:16 is 1080 × 1920. The export reflects cuts, orientation, padding, frame, corners, filter, date stamp and stickers.
 - **Filters** edit pixels directly instead of using `ctx.filter`, which Safari ignores. Grain uses a seeded PRNG. Intensity blends the result with the original.
-- **Stickers** are stored in strip coordinates, so they stay in place when you switch canvas formats.
+- **Stickers** are stored in strip coordinates with their own aspect ratio, so they stay in place when you switch canvas formats. Pixel art is drawn without smoothing when enlarged, so it stays crisp in the export.
 
 ## Accessibility
 
@@ -122,5 +174,5 @@ Backgrounds use the same set, or an uploaded image.
 - **Review lasts 2.5 s** before moving on automatically. Change `REVIEW_MS` in `Booth.tsx` to adjust it.
 - **The camera card appears once per visit.** After you allow the camera, later sessions start it directly.
 - **Captures are capped at 1200 px** on the longest side.
-- **Fonts** come from Google Fonts: Cormorant Garamond, Inter, DM Mono, Pinyon Script, Special Elite and VT323. Patterns, stickers and sounds are all generated in code.
+- **Fonts** come from Google Fonts: Pixelify Sans for the UI, plus Cormorant Garamond, DM Mono, Pinyon Script, Special Elite and VT323 for date stamps and the digicam filter.
 - **The Share button** only appears where the browser can share files, which is most phones.

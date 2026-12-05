@@ -4,10 +4,11 @@
  * createPattern) or full-rect painters for gradients / edge details.
  */
 import type { CSSProperties } from 'react';
+import { ASSETS, cachedImage, preloadImage } from './assets';
 import { makeCanvas, mulberry32 } from './util';
 
 type Ctx = CanvasRenderingContext2D;
-export type PaperCategory = 'Solid' | 'Patterns' | 'Aesthetic' | 'Seasonal';
+export type PaperCategory = 'Pixel' | 'Solid' | 'Patterns' | 'Aesthetic' | 'Seasonal';
 
 export interface PaperDef {
   id: string;
@@ -21,6 +22,8 @@ export interface PaperDef {
   busy?: boolean;
   tile?: () => HTMLCanvasElement;
   paint?: (ctx: Ctx, x: number, y: number, w: number, h: number) => void;
+  /** Pixel-art image paper: repeated tile or a cover-fit scene. */
+  image?: { src: string; mode: 'tile' | 'cover'; scale?: number };
 }
 
 // ---------------------------------------------------------------------------
@@ -729,9 +732,31 @@ const LIST: PaperDef[] = [
   },
 ];
 
+// Pixel-art papers made from the provided assets
+LIST.unshift(
+  {
+    id: 'pixel-gingham',
+    label: 'Pixel gingham',
+    category: 'Pixel',
+    color: '#FDD1E5',
+    ink: '#9A3E67',
+    busy: true,
+    image: { src: ASSETS.gingham, mode: 'tile', scale: 0.5 },
+  },
+  {
+    id: 'pixel-street',
+    label: 'Pixel street',
+    category: 'Pixel',
+    color: '#F9D3E0',
+    ink: '#9A3E67',
+    busy: true,
+    image: { src: ASSETS.street, mode: 'cover' },
+  },
+);
+
 export const PAPERS: Record<string, PaperDef> = Object.fromEntries(LIST.map((p) => [p.id, p]));
 export const PAPER_LIST = LIST;
-export const CATEGORIES: PaperCategory[] = ['Solid', 'Patterns', 'Aesthetic', 'Seasonal'];
+export const CATEGORIES: PaperCategory[] = ['Pixel', 'Solid', 'Patterns', 'Aesthetic', 'Seasonal'];
 export type PaperId = string;
 
 const tileCache = new Map<string, HTMLCanvasElement>();
@@ -752,6 +777,10 @@ export function paperDef(id: string): PaperDef {
 /** Fill a rectangle (in the current transform) with the given paper. */
 export function fillPaper(ctx: Ctx, id: string, x: number, y: number, w: number, h: number): void {
   const def = paperDef(id);
+  if (def.image) {
+    fillImagePaper(ctx, def, x, y, w, h);
+    return;
+  }
   if (def.paint) {
     ctx.save();
     ctx.beginPath();
@@ -767,10 +796,52 @@ export function fillPaper(ctx: Ctx, id: string, x: number, y: number, w: number,
   ctx.fillRect(x, y, w, h);
 }
 
+function fillImagePaper(ctx: Ctx, def: PaperDef, x: number, y: number, w: number, h: number) {
+  const spec = def.image!;
+  const img = cachedImage(spec.src);
+  ctx.save();
+  ctx.fillStyle = def.color;
+  ctx.fillRect(x, y, w, h);
+  if (!img) {
+    void preloadImage(spec.src).catch(() => undefined);
+    ctx.restore();
+    return;
+  }
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  if (spec.mode === 'tile') {
+    const pat = ctx.createPattern(img, 'repeat');
+    if (pat) {
+      const sc = spec.scale ?? 1;
+      pat.setTransform(new DOMMatrix([sc, 0, 0, sc, x, y]));
+      ctx.fillStyle = pat;
+      ctx.fillRect(x, y, w, h);
+    }
+  } else {
+    const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const dw = img.naturalWidth * s;
+    const dh = img.naturalHeight * s;
+    ctx.imageSmoothingEnabled = s < 1;
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh), dw, dh);
+  }
+  ctx.restore();
+}
+
 const swatchCache = new Map<string, string>();
 /** CSS for small swatch thumbnails. */
 export function paperSwatchStyle(id: string): CSSProperties {
   const def = paperDef(id);
+  if (def.image) {
+    return {
+      backgroundColor: def.color,
+      backgroundImage: `url(${def.image.src})`,
+      backgroundSize: def.image.mode === 'tile' ? '64px' : 'cover',
+      backgroundPosition: 'center bottom',
+      imageRendering: 'pixelated',
+    };
+  }
   if (!def.tile && !def.paint) return { background: def.color };
   let url = swatchCache.get(id);
   if (!url) {

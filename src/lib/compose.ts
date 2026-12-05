@@ -9,7 +9,7 @@
  */
 import type { StripLayout } from './layout';
 import { fillPaper, paperDef, type PaperId } from './patterns';
-import type { Sticker, StickerKind } from './stickers';
+import { stickerAspect, type Sticker, type StickerKind } from './stickers';
 import { roundRectPath } from './util';
 
 export type Format = 'strip' | 'portrait' | 'story';
@@ -42,9 +42,10 @@ export function getPlacement(format: Format, layout: StripLayout): Placement {
   return { w, h, x: (w - layout.w * scale) / 2, y: (h - layout.h * scale) / 2, scale };
 }
 
-export type StampFont = 'serif' | 'mono' | 'typewriter' | 'script';
+export type StampFont = 'pixel' | 'serif' | 'mono' | 'typewriter' | 'script';
 
 export const STAMP_FONTS: Record<StampFont, { label: string; css: string; size: number; spacing: number }> = {
+  pixel: { label: 'Pixel', css: '600 {s}px "Pixelify Sans", ui-monospace, monospace', size: 26, spacing: 3 },
   serif: { label: 'Serif', css: 'italic 400 {s}px "Cormorant Garamond", Georgia, serif', size: 30, spacing: 2 },
   mono: { label: 'Mono', css: '400 {s}px "DM Mono", ui-monospace, monospace', size: 20, spacing: 4 },
   typewriter: { label: 'Type', css: '400 {s}px "Special Elite", "Courier New", monospace', size: 22, spacing: 2 },
@@ -135,8 +136,14 @@ export function drawSticker(ctx: CanvasRenderingContext2D, s: Sticker, img: HTML
   ctx.save();
   ctx.translate(s.x, s.y);
   ctx.rotate(s.rotation);
-  setShadow(ctx, 'rgba(59,47,42,.18)', s.size * 0.05, s.size * 0.02);
-  ctx.drawImage(img, -s.size / 2, -s.size / 2, s.size, s.size);
+  const w = s.size;
+  const h = s.size / stickerAspect(s, img);
+  // pixel art: keep the pixels sharp when drawn larger than the source
+  const m = ctx.getTransform();
+  const scale = Math.hypot(m.a, m.b) * (w / img.naturalWidth);
+  ctx.imageSmoothingEnabled = scale < 1;
+  setShadow(ctx, 'rgba(107,39,71,.22)', 0, s.size * 0.025);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
   ctx.restore();
 }
 

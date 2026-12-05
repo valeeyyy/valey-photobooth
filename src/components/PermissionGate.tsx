@@ -1,5 +1,7 @@
-import { Camera, CameraOff } from 'lucide-react';
+import { useEffect } from 'react';
 import type { CameraErrorKind, CameraStatus } from '../hooks/useCamera';
+import { ASSETS } from '../lib/assets';
+import { sfx } from '../lib/sound';
 import { Modal } from './ui';
 
 interface Props {
@@ -26,22 +28,30 @@ const ERRORS: Record<CameraErrorKind, { title: string; hint: string }> = {
 export function PermissionGate({ open, status, error, onAllow, onClose }: Props) {
   const isError = status === 'error' && !!error;
   const busy = status === 'requesting';
-  const Icon = isError ? CameraOff : Camera;
+
+  useEffect(() => {
+    if (open && isError) sfx.error();
+  }, [open, isError]);
 
   return (
     <Modal open={open} onClose={onClose} labelledBy="gate-title">
-      <div className="mx-auto mb-5 grid h-12 w-12 place-items-center rounded-full bg-linen text-ink-soft">
-        <Icon size={20} strokeWidth={1.3} aria-hidden="true" />
-      </div>
-      <h2 id="gate-title" className="font-serif text-[22px] font-normal leading-tight text-ink">
+      <img
+        src={ASSETS.camera}
+        alt=""
+        aria-hidden="true"
+        className="px mx-auto mb-2 w-[104px] select-none"
+        style={{ imageRendering: 'pixelated', filter: isError ? 'grayscale(.7) opacity(.8)' : undefined }}
+        draggable={false}
+      />
+      <h2 id="gate-title" className="text-[21px] font-semibold leading-tight text-ink">
         {isError ? ERRORS[error].title : 'Allow camera access?'}
       </h2>
-      {isError && <p className="mt-2 text-[12px] text-ink-mute">{ERRORS[error].hint}</p>}
-      <div className="mt-7 flex flex-col gap-1.5">
-        <button type="button" className="pill-fill w-full" onClick={onAllow} disabled={busy} aria-busy={busy} data-autofocus>
+      {isError && <p className="mt-1.5 text-[13px] text-ink-soft">{ERRORS[error].hint}</p>}
+      <div className="mt-7 flex flex-col items-center gap-1">
+        <button type="button" className="pxbtn min-w-[150px]" onClick={onAllow} disabled={busy} aria-busy={busy} data-autofocus>
           {busy ? '…' : isError ? 'Try again' : 'Allow'}
         </button>
-        <button type="button" className="pill-text w-full" onClick={onClose}>
+        <button type="button" className="pxlink" onClick={onClose}>
           Not now
         </button>
       </div>
