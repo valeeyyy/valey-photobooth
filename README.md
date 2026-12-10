@@ -210,3 +210,10 @@ Backgrounds use the same set, or an uploaded image.
 - **Captures are capped at 1200 px** on the longest side.
 - **Fonts** come from Google Fonts: Fredoka and Nunito for the UI, plus Pixelify Sans, Cormorant Garamond, DM Mono, Pinyon Script, Special Elite and VT323 for date stamps and the digicam filter.
 - **The Share button** only appears where the browser can share files, which is most phones.
+
+## Your own song for the Xmas duo
+
+The Xmas duo booth plays the built-in 8-bit Jingle Bells unless you add your own song:
+
+1. Put the audio file at `public/audio/xmas-song.mp3` (only music you have the right to use).
+2. In `src/lib/track.ts`, fill in `CUSTOM_SONG`: `offset` is where the first line starts in the file, and each of the 8 lines gets its lyric `text` and the second it `end`s. One photo is taken at the end of every line.

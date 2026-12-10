@@ -5,20 +5,22 @@ import { captureFrame, composePair } from '../../lib/capture';
 import type { DateStamp, Format } from '../../lib/compose';
 import { computeLayout, DUO_LAYOUT } from '../../lib/layout';
 import { useRoom, shareLink, type Msg } from '../../lib/room';
-import { playSong, SONG_LENGTH, SONG_LINES, SONG_SHOTS, type SongHandle } from '../../lib/song';
+import type { SongHandle } from '../../lib/song';
+import { currentTrack, preloadTrack, type Track } from '../../lib/track';
 import { sfx, unlockAudio } from '../../lib/sound';
 import { stampDate } from '../../lib/util';
 import { Editor } from '../editor/Editor';
 import { PermissionGate } from '../PermissionGate';
 import { PrintOut } from '../PrintOut';
 import { PrinterMachine } from '../PrinterMachine';
-import { CountdownSprite, LiveVideo, ShotFlash, StatusDot } from '../shared';
+import { CountdownSprite, LiveVideo, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
 import { PxIcon, Toast } from '../ui';
+import { canShareFiles, downloadBlob } from '../../lib/export';
 import { PixelSprite, Snow } from './xmas';
 
 type Phase = 'intro' | 'stage' | 'countdown' | 'shooting' | 'collect' | 'printing' | 'editor';
-const N = SONG_SHOTS.length; // 8 poses
+const N = 8; // poses, one per lyric line
 const PER = 4; // per strip
 const VEIL: Record<Phase, number> = { intro: 0.2, stage: 0.3, countdown: 0.35, shooting: 0.35, collect: 0.3, printing: 0.3, editor: 0.6 };
 
@@ -51,10 +53,10 @@ const VIEWS: Record<View, { title: string[]; sub: string }> = {
     title: ['you two', 'are in'],
     sub: 'Find your poses together. Whenever you’re ready, either of you can hit start and the song plays for both of you.',
   },
-  shooting: { title: ['strike', 'a pose'], sub: '' },
+  shooting: { title: ['8 poses', 'together'], sub: '' },
   collect: { title: ['developing', 'your strips'], sub: 'Collecting both sides of every photo…' },
   printing: { title: ['printing', 'your strips'], sub: 'Hot off the machine, one strip at a time…' },
-  printed: { title: ['your strips', 'are ready'], sub: 'Two strips, eight poses, one song. Add a frame, stickers and a date before you save them.' },
+  printed: { title: ['your strips', 'are ready'], sub: 'Two strips, eight poses, one song. Decorate them, or save them just like this.' },
 };
 
 const blank = () => Array<string | null>(N).fill(null);
@@ -115,7 +117,6 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const [count, setCount] = useState<number | null>(null);
   const [shotIndex, setShotIndex] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [flash, setFlash] = useState(0);
   const [mine, setMine] = useState(blank);
   const [theirs, setTheirs] = useState(blank);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -129,6 +130,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const myVideo = useRef<HTMLVideoElement>(null);
   const theirVideo = useRef<HTMLVideoElement>(null);
   const song = useRef<SongHandle | null>(null);
+  const track = useRef<Track>(currentTrack());
   const backup = useRef<(string | null)[]>(blank());
   const mineRef = useRef(mine);
   mineRef.current = mine;
@@ -198,6 +200,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   }, [toast]);
 
   /** Camera on, then open or join the room. */
+  useEffect(() => {
+    void preloadTrack();
+  }, []);
+
   const enter = async () => {
     unlockAudio();
     const ok = await camera.start();
@@ -225,6 +231,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
 
   begin.current = () => {
     if (phaseRef.current !== 'stage') return;
+    track.current = currentTrack();
     backup.current = blank();
     setMine(blank());
     setTheirs(blank());
@@ -241,7 +248,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
       if (count > 1) setCount(count - 1);
       else {
         setCount(null);
-        song.current = playSong(0.05);
+        song.current = track.current.play();
         setPhase('shooting');
       }
     }, 750);
@@ -255,7 +262,6 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
       const url = v ? captureFrame(v, 1, false, 900, 0.85) : null;
       const tv = theirVideo.current;
       backup.current[i] = tv && tv.videoWidth ? captureFrame(tv, 1, false, 900, 0.85) : null;
-      setFlash((k) => k + 1);
       sfx.shutter();
       if (!url) return;
       setMine((p) => {
@@ -275,15 +281,16 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     let i = 0;
     const loop = () => {
       const t = song.current?.now() ?? 0;
-      while (i < N && t >= SONG_SHOTS[i]) {
+      const { shots, length } = track.current;
+      while (i < N && t >= shots[i]) {
         shoot(i);
         i++;
         setShotIndex(Math.min(i, N - 1));
       }
       const k = Math.min(i, N - 1);
-      const a = k ? SONG_SHOTS[k - 1] : 0;
-      setProgress(i >= N ? 1 : Math.max(0, Math.min(1, (t - a) / (SONG_SHOTS[k] - a))));
-      if (i >= N && t >= SONG_LENGTH) {
+      const a = k ? shots[k - 1] : 0;
+      setProgress(i >= N ? 1 : Math.max(0, Math.min(1, (t - a) / (shots[k] - a))));
+      if (i >= N && t >= length) {
         song.current?.stop();
         setPhase('collect');
         return;
@@ -341,6 +348,49 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const shooting = phase === 'countdown' || phase === 'shooting';
   const canStart = phase === 'stage' && connected && !!room.remote && remotePhase === 'stage';
 
+  const stripsBlob = async () => {
+    const ims = await Promise.all(
+      raw.map(
+        (src) =>
+          new Promise<HTMLImageElement>((ok) => {
+            const im = new Image();
+            im.onload = () => ok(im);
+            im.src = src;
+          }),
+      ),
+    );
+    const gap = 40;
+    const c = document.createElement('canvas');
+    c.width = RAW_W * ims.length + gap * (ims.length + 1);
+    c.height = RAW_H + gap * 2;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#FFE3EE';
+    g.fillRect(0, 0, c.width, c.height);
+    ims.forEach((im, i) => g.drawImage(im, gap + i * (RAW_W + gap), gap));
+    return new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png'));
+  };
+  const saveStrips = async () => downloadBlob(await stripsBlob(), `xmas-duo-${Date.now()}.png`);
+  const shareStrips = async () => {
+    const blob = await stripsBlob();
+    const file = new File([blob], 'xmas-duo.png', { type: 'image/png' });
+    if (canShareFiles()) {
+      try {
+        await navigator.share({ files: [file], text: 'our christmas strips ♥' });
+        return;
+      } catch {
+        return;
+      }
+    }
+    downloadBlob(blob, `xmas-duo-${Date.now()}.png`);
+    setToast('Saved: share it from your photos');
+  };
+  const startOwn = () => {
+    leave();
+    const u = new URL(location.href);
+    u.searchParams.delete('room');
+    history.replaceState(null, '', u);
+  };
+
   if (phase === 'editor') {
     return (
       <>
@@ -387,7 +437,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     view === 'shooting'
       ? phase === 'countdown'
         ? 'Get ready… the song starts after the countdown.'
-        : `♪ ${SONG_LINES[shotIndex]}`
+        : ''
       : copyText.sub;
 
   const statusText: Record<string, string> = {
@@ -405,6 +455,35 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const liveSlot = phase === 'stage' || shooting ? (shooting ? shotIndex : 0) : null;
   const pair = (i: number): [string | null, string | null] => (me === 'l' ? [mine[i], theirs[i]] : [theirs[i], mine[i]]);
 
+  const line = phase === 'countdown' ? 'get ready…' : track.current.lines[shotIndex];
+  const lyric = (
+    <div className="w-full max-w-[560px] rounded-2xl bg-paper/85 px-5 py-4 backdrop-blur-sm lg:w-[210px] lg:bg-transparent lg:p-0 lg:backdrop-blur-none" aria-live="polite">
+      <AnimatePresence mode="wait">
+        <motion.p
+          key={`${shotIndex}-${line}`}
+          className="font-display text-[24px] font-bold uppercase leading-[1.05] text-ink lg:text-[28px]"
+          style={wide ? { textShadow: '0 2px 12px rgba(255,246,234,.9)' } : undefined}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2 }}
+        >
+          {line}
+        </motion.p>
+      </AnimatePresence>
+      <div className="mt-3 flex gap-1" aria-hidden="true">
+        {Array.from({ length: N }, (_, i) => (
+          <i key={i} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-ink/15">
+            <b
+              className="absolute inset-y-0 left-0 bg-ink"
+              style={{ width: `${(i < shotIndex ? 1 : i === shotIndex && phase === 'shooting' ? progress : 0) * 100}%` }}
+            />
+          </i>
+        ))}
+      </div>
+    </div>
+  );
+
   const liveFrame = (
     <LiveFrame
       me={me}
@@ -414,7 +493,8 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
       theirRef={theirVideo}
       waiting={guest ? 'connecting…' : 'waiting for them…'}
       count={phase === 'countdown' ? count : null}
-      flash={flash}
+      counter={`${shotIndex + 1}/${N}`}
+      timer={phase === 'shooting' ? progress : null}
       big={!wide}
     />
   );
@@ -423,10 +503,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     <section className="relative flex flex-1 flex-col px-4 pb-8 pt-2 sm:px-8" aria-label="Live Christmas duo booth">
       <Snow density={50} />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+      <div className={`relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-6 lg:flex-row lg:items-center ${phase === 'printing' ? 'lg:justify-center lg:gap-16' : 'lg:justify-between lg:gap-10'}`}>
         {/* left: the words */}
         <motion.div
-          className="w-full max-w-[440px] rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:p-8"
+          className={`w-full ${phase === 'printing' ? 'max-w-[440px] lg:max-w-[360px]' : shooting ? 'max-w-[440px] lg:max-w-[300px]' : 'max-w-[440px]'} rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:p-8`}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -455,23 +535,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
               {sub}
             </p>
           )}
-          {shooting && (
-            <div className="mt-4" aria-hidden="true">
-              <p className="mb-1.5 text-[13px] font-bold uppercase tracking-wider text-rose-dark">
-                pose {shotIndex + 1} of {N}
-              </p>
-              <div className="flex gap-1">
-                {Array.from({ length: N }, (_, i) => (
-                  <i key={i} className="relative h-2 flex-1 overflow-hidden rounded-full bg-blush">
-                    <b
-                      className="absolute inset-y-0 left-0 bg-berry"
-                      style={{ width: `${(i < shotIndex ? 1 : i === shotIndex && phase === 'shooting' ? progress : 0) * 100}%` }}
-                    />
-                  </i>
-                ))}
-              </div>
-            </div>
-          )}
+          {shooting && <p className="mt-3 text-[14px] font-bold uppercase tracking-wider text-rose-dark">pose {shotIndex + 1} of {N}</p>}
 
           <div className="mt-6 flex flex-col items-start gap-3">
             {(view === 'start' || view === 'join') && (
@@ -494,9 +558,31 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
             )}
             {view === 'together' && !canStart && <p className="text-[14px] text-ink-soft">your other half is still getting ready…</p>}
             {view === 'printed' && (
-              <button type="button" className="pxbtn pxbtn-lg" onClick={() => setPhase('editor')}>
-                <PxIcon name="sparkle" size={18} /> Decorate them
-              </button>
+              <div className="flex w-full flex-col gap-3">
+                <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => setPhase('editor')}>
+                  <PxIcon name="sparkle" size={18} /> Decorate them
+                </button>
+                <div className="grid grid-cols-2 gap-3">
+                  <button type="button" className="pxbtn w-full" onClick={() => void shareStrips()}>
+                    <PxIcon name="share" size={16} /> Share
+                  </button>
+                  <button type="button" className="pxbtn w-full" onClick={() => void saveStrips()}>
+                    <PxIcon name="download" size={16} /> Save
+                  </button>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-3 border-t border-dashed border-rose/40 pt-3 text-[15px] font-bold text-rose-dark">
+                  {connected ? (
+                    <button type="button" className="underline-offset-4 hover:underline" onClick={() => void backToStage()}>
+                      ↺ Go again together
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <button type="button" className="underline-offset-4 hover:underline" onClick={startOwn}>
+                    Start your own →
+                  </button>
+                </div>
+              </div>
             )}
             {!shooting && phase !== 'collect' && phase !== 'printing' && <StatusDot on={connected}>{statusText[room.status]}</StatusDot>}
           </div>
@@ -504,19 +590,20 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
 
         {/* right: the machine printing, or the two strips */}
         {phase === 'printing' ? (
-          <motion.div className="w-full max-w-[min(520px,calc((100dvh-150px)*0.944))]" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
+          <motion.div className="w-full max-w-[min(680px,calc((100dvh-120px)*0.944))]" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
             <PrinterMachine strips={raw} aspect={RAW_W / RAW_H} variant="xmas" onDone={() => setPrinted(true)} />
           </motion.div>
         ) : (
-        <div className="flex w-full flex-col items-center gap-4 lg:w-auto">
+        <div className="flex w-full flex-col items-center gap-4 lg:w-auto lg:flex-row lg:gap-8">
           {!wide && liveSlot !== null && <div className="w-full max-w-[560px]">{liveFrame}</div>}
+          {!wide && shooting && lyric}
           <div className="flex items-start justify-center gap-4 sm:gap-6">
             {[0, 1].map((s) => (
               <motion.div
                 key={s}
                 className="flex flex-col gap-2.5 rounded-md bg-champagne p-2.5 sm:gap-3 sm:p-3.5"
                 style={{
-                  width: wide ? 'min(360px, calc((100dvh - 170px) / 2.15))' : 'min(44vw, 240px)',
+                  width: wide ? 'min(340px, calc((100dvh - 170px) / 2.15), calc((100vw - 760px) / 2))' : 'min(44vw, 240px)',
                   boxShadow: '0 0 0 3px #9A3E67, 8px 10px 0 rgba(107,39,71,.18)',
                   rotate: s ? 1 : -1,
                 }}
@@ -534,9 +621,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
                       key={i}
                       className={`relative grid aspect-[2/1] grid-cols-2 overflow-hidden bg-[#5B2440] ${liveSlot === i ? 'outline outline-[3px] outline-offset-2 outline-berry' : ''}`}
                     >
+                      {(l || r) && <motion.span className="pointer-events-none absolute inset-0 z-10 bg-white" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }} aria-hidden="true" />}
                       {[l, r].map((src, h) =>
                         src ? (
-                          <motion.img key={h} src={src} alt="" className="h-full w-full object-cover" initial={{ opacity: 0, filter: 'brightness(2)' }} animate={{ opacity: 1, filter: 'brightness(1)' }} transition={{ duration: 0.6 }} />
+                          <motion.img key={h} src={src} alt="" className="h-full w-full object-cover"  />
                         ) : (
                           <span key={h} className="relative block">
                             {isIntroSlot && (
@@ -554,6 +642,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
               </motion.div>
             ))}
           </div>
+          {wide && shooting && lyric}
         </div>
         )}
       </div>
@@ -579,7 +668,8 @@ function LiveFrame({
   theirRef,
   waiting,
   count,
-  flash,
+  counter,
+  timer,
   big,
 }: {
   me: 'l' | 'r';
@@ -589,7 +679,8 @@ function LiveFrame({
   theirRef: RefObject<HTMLVideoElement>;
   waiting: string;
   count: number | null;
-  flash: number;
+  counter: string;
+  timer: number | null;
   big: boolean;
 }) {
   const half = (side: 'l' | 'r') => {
@@ -621,7 +712,14 @@ function LiveFrame({
       {half('r')}
       <span className="pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-paper/60" aria-hidden="true" />
       <CountdownSprite n={count} id="duo" plain />
-      <ShotFlash k={flash} />
+      <span className="absolute right-2 top-1.5 z-10 font-display text-[15px] font-bold text-paper" style={{ textShadow: '0 1px 3px rgba(0,0,0,.5)' }}>
+        {counter}
+      </span>
+      {timer !== null && (
+        <span className="absolute inset-x-0 bottom-0 z-10 h-1.5 bg-paper/30" aria-hidden="true">
+          <span className="block h-full bg-paper" style={{ width: `${timer * 100}%` }} />
+        </span>
+      )}
     </div>
   );
 }
