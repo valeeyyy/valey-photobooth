@@ -25,7 +25,7 @@ export const LiveVideo = forwardRef<HTMLVideoElement, { stream: MediaStream | nu
 );
 
 /** Pixel countdown number popping in the middle of its parent. */
-export function CountdownSprite({ n, id }: { n: number | null; id: string }) {
+export function CountdownSprite({ n, id, plain = false }: { n: number | null; id: string; plain?: boolean }) {
   const reduced = useReducedMotion();
   return (
     <AnimatePresence>
@@ -38,7 +38,16 @@ export function CountdownSprite({ n, id }: { n: number | null; id: string }) {
           exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.25 }}
           transition={reduced ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 16 }}
         >
-          <img src={ASSETS.countdown[n]} alt="" className="px w-[min(26%,140px)] drop-shadow-[4px_4px_0_rgba(107,39,71,.35)]" draggable={false} />
+          {plain ? (
+            <span
+              className="font-display text-[clamp(56px,14vw,120px)] font-bold leading-none text-paper"
+              style={{ textShadow: '0 4px 0 #9A3E67, 0 8px 24px rgba(107,39,71,.45)' }}
+            >
+              {n}
+            </span>
+          ) : (
+            <img src={ASSETS.countdown[n]} alt="" className="px w-[min(26%,140px)] drop-shadow-[4px_4px_0_rgba(107,39,71,.35)]" draggable={false} />
+          )}
         </motion.div>
       )}
     </AnimatePresence>

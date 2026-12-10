@@ -11,18 +11,19 @@ import { stampDate } from '../../lib/util';
 import { Editor } from '../editor/Editor';
 import { PermissionGate } from '../PermissionGate';
 import { PrintOut } from '../PrintOut';
+import { PrinterMachine } from '../PrinterMachine';
 import { CountdownSprite, LiveVideo, ShotFlash, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
 import { PxIcon, Toast } from '../ui';
 import { PixelSprite, Snow } from './xmas';
 
-type Phase = 'intro' | 'stage' | 'countdown' | 'shooting' | 'collect' | 'editor';
+type Phase = 'intro' | 'stage' | 'countdown' | 'shooting' | 'collect' | 'printing' | 'editor';
 const N = SONG_SHOTS.length; // 8 poses
 const PER = 4; // per strip
-const VEIL: Record<Phase, number> = { intro: 0.2, stage: 0.3, countdown: 0.35, shooting: 0.35, collect: 0.3, editor: 0.6 };
+const VEIL: Record<Phase, number> = { intro: 0.2, stage: 0.3, countdown: 0.35, shooting: 0.35, collect: 0.3, printing: 0.3, editor: 0.6 };
 
 /** What the left column says, for every moment of the booth. */
-type View = 'start' | 'join' | 'opening' | 'hosting' | 'left' | 'joining' | 'nohost' | 'together' | 'shooting' | 'collect';
+type View = 'start' | 'join' | 'opening' | 'hosting' | 'left' | 'joining' | 'nohost' | 'together' | 'shooting' | 'collect' | 'printing' | 'printed';
 const VIEWS: Record<View, { title: string[]; sub: string }> = {
   start: {
     title: ['8 poses', '1 song', 'together'],
@@ -52,9 +53,47 @@ const VIEWS: Record<View, { title: string[]; sub: string }> = {
   },
   shooting: { title: ['strike', 'a pose'], sub: '' },
   collect: { title: ['developing', 'your strips'], sub: 'Collecting both sides of every photo…' },
+  printing: { title: ['printing', 'your strips'], sub: 'Hot off the machine, one strip at a time…' },
+  printed: { title: ['your strips', 'are ready'], sub: 'Two strips, eight poses, one song. Add a frame, stickers and a date before you save them.' },
 };
 
 const blank = () => Array<string | null>(N).fill(null);
+
+/** A plain cream strip of 4 pair photos, as it comes out of the machine. */
+const RAW_W = 600;
+const PAD = 22;
+const PH = (RAW_W - PAD * 2) / 2;
+const RAW_H = PAD * 2 + PH * PER + 14 * (PER - 1) + 40;
+async function rawStrip(pairs: string[]): Promise<string> {
+  const c = document.createElement('canvas');
+  c.width = RAW_W;
+  c.height = RAW_H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#FFF6EA';
+  g.fillRect(0, 0, RAW_W, RAW_H);
+  const imgs = await Promise.all(
+    pairs.map(
+      (src) =>
+        new Promise<HTMLImageElement>((ok) => {
+          const im = new Image();
+          im.onload = () => ok(im);
+          im.onerror = () => ok(im);
+          im.src = src;
+        }),
+    ),
+  );
+  imgs.forEach((im, i) => {
+    const y = PAD + i * (PH + 14);
+    g.fillStyle = '#5B2440';
+    g.fillRect(PAD, y, RAW_W - PAD * 2, PH);
+    if (im.naturalWidth) g.drawImage(im, PAD, y, RAW_W - PAD * 2, PH);
+  });
+  g.fillStyle = '#9A3E67';
+  g.font = '600 20px Fredoka, Nunito, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('xmas duo ♥', RAW_W / 2, RAW_H - 20);
+  return c.toDataURL('image/jpeg', 0.88);
+}
 
 function useWide() {
   const q = '(min-width: 1024px)';
@@ -80,6 +119,8 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const [mine, setMine] = useState(blank);
   const [theirs, setTheirs] = useState(blank);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [raw, setRaw] = useState<string[]>([]);
+  const [printed, setPrinted] = useState(false);
   const [printOut, setPrintOut] = useState<{ strip: string; final: Blob; format: Format } | null>(null);
   const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'rounded' }));
   const [toast, setToast] = useState<string | null>(null);
@@ -261,8 +302,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     );
     camera.stop();
     setPhotos(pairs);
+    setRaw(await Promise.all([0, 1].map((s) => rawStrip(pairs.slice(s * PER, s * PER + PER)))));
+    setPrinted(false);
     setPrintOut(null);
-    setPhase('editor');
+    setPhase('printing');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
 
@@ -334,6 +377,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   if (phase === 'intro') view = guest ? 'join' : 'start';
   else if (shooting) view = 'shooting';
   else if (phase === 'collect') view = 'collect';
+  else if (phase === 'printing') view = printed ? 'printed' : 'printing';
   else if (connected && room.remote) view = 'together';
   else if (room.status === 'opening') view = 'opening';
   else if (guest) view = room.status === 'nohost' ? 'nohost' : 'joining';
@@ -449,11 +493,21 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
               </button>
             )}
             {view === 'together' && !canStart && <p className="text-[14px] text-ink-soft">your other half is still getting ready…</p>}
-            {!shooting && phase !== 'collect' && <StatusDot on={connected}>{statusText[room.status]}</StatusDot>}
+            {view === 'printed' && (
+              <button type="button" className="pxbtn pxbtn-lg" onClick={() => setPhase('editor')}>
+                <PxIcon name="sparkle" size={18} /> Decorate them
+              </button>
+            )}
+            {!shooting && phase !== 'collect' && phase !== 'printing' && <StatusDot on={connected}>{statusText[room.status]}</StatusDot>}
           </div>
         </motion.div>
 
-        {/* right: the two strips */}
+        {/* right: the machine printing, or the two strips */}
+        {phase === 'printing' ? (
+          <motion.div className="w-full max-w-[min(520px,calc((100dvh-150px)*0.944))]" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
+            <PrinterMachine strips={raw} aspect={RAW_W / RAW_H} variant="xmas" onDone={() => setPrinted(true)} />
+          </motion.div>
+        ) : (
         <div className="flex w-full flex-col items-center gap-4 lg:w-auto">
           {!wide && liveSlot !== null && <div className="w-full max-w-[560px]">{liveFrame}</div>}
           <div className="flex items-start justify-center gap-4 sm:gap-6">
@@ -501,6 +555,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
             ))}
           </div>
         </div>
+        )}
       </div>
 
       <PermissionGate
@@ -565,7 +620,7 @@ function LiveFrame({
       {half('l')}
       {half('r')}
       <span className="pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-paper/60" aria-hidden="true" />
-      <CountdownSprite n={count} id="duo" />
+      <CountdownSprite n={count} id="duo" plain />
       <ShotFlash k={flash} />
     </div>
   );

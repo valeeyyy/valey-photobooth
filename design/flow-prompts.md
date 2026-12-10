@@ -191,3 +191,35 @@ Art style: soft 2D kawaii storybook illustration, clean rounded shapes, smooth g
 | 3A–3C | Rod | `rod-default.png`, `rod-christmas.png`, `rod-valentine.png` |
 | 4A–4C | Pola editor | `pattern-default.png`, `pattern-christmas.png`, `pattern-valentine.png` |
 | 5A–5C | Panel | `panel-default.png`, `panel-christmas.png`, `panel-valentine.png` |
+
+---
+
+## Print-out machine (after the 8 shots)
+
+Front-on photo strip printer: strips feed down out of a slot at the top, fall into an open display window and lean against each other on the bottom tray. Generate the full machine first, then the two layers the app animates between.
+
+### P1 · Full machine (reference / preview), 1:1
+
+```
+A cute front-facing photo strip printer machine, illustrated in a soft kawaii storybook style, perfectly symmetrical, straight-on orthographic view, no perspective tilt. The machine is a tall rounded rectangle shaped like an open display cabinet: a chunky top header bar with a long thin dark horizontal print slot across its middle, two slim rounded side pillars, a wide empty glassless window in the middle (completely see-through, nothing inside), and a thick rounded base tray at the bottom with a shallow lip where photo strips will land. Pastel palette: blush pink #F6C6D6 body, cream #FFF4E4 trim, berry #9A3E67 outlines and slot, tiny gold accents. Decorations: a small pink satin bow centered on top of the header, a little heart-shaped power light on the header's right, three tiny round buttons on the base, soft highlight shine on the rounded edges, subtle sparkle dots. Clean thick dark-berry outlines, gentle cel shading, slight paper grain, matching a pastel illustrated photobooth game with a pink street, gingerbread Christmas village and rose garden scenes. Isolated on a plain flat light pink #FFE3EE background, centered, lots of empty space around it. No text, no logos, no photo strips, no people.
+```
+
+### P2 · Back layer (window + base tray, slot bar removed), 1:1
+
+```
+The same cute kawaii photo strip printer from the reference, same style, same colors, same size and position, perfectly front-on. Show ONLY the lower body: the two slim rounded side pillars, the empty see-through window area and the thick rounded base tray with its shallow lip and three tiny buttons. The top header bar and print slot are missing, the pillars simply end flat at the top. Pastel blush pink, cream trim, berry outlines, soft cel shading, paper grain. Isolated on a plain flat light pink #FFE3EE background. No text, no strips, no people.
+```
+
+### P3 · Front layer (header bar with slot only), 4:1
+
+```
+The top header bar of the same cute kawaii photo strip printer, isolated on its own, perfectly front-on and symmetrical. A chunky rounded horizontal bar in blush pink with cream trim and dark berry outline, a long thin dark berry print slot running across its middle where paper comes out, a small pink satin bow centered on top and a tiny heart-shaped power light on the right. Soft highlight shine, gentle cel shading, paper grain, same storybook pastel style. Plain flat light pink #FFE3EE background, nothing else in the image. No text, no strips.
+```
+
+### P4 · Christmas variant (optional), 1:1
+
+```
+Same cute front-facing kawaii photo strip printer as the reference, same shape and proportions, dressed for Christmas: snow piled softly on top of the header, a red-and-white candy cane striped trim around the window, a sprig of holly with red berries instead of the bow, tiny warm fairy lights along the pillars, a gingerbread-cookie heart power light. Pastel pink, cream and berry palette with soft red and mint accents, thick berry outlines, gentle cel shading, paper grain. Isolated on a plain flat light pink #FFE3EE background. No text, no strips, no people.
+```
+
+Tips: generate P1 until you like it, then use it as the reference image (Ingredients) for P2–P4 so the shape stays identical. Remove the pink background afterwards (transparent PNG). In the app the strips slide down from behind P3, then fall and tilt inside P2.

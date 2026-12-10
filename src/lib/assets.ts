@@ -13,6 +13,7 @@ export const ASSETS = {
     valentine: { wide: `${A}/backgrounds/valentine-wide.jpg`, tall: `${A}/backgrounds/valentine-tall.jpg` },
   },
   gingham: `${A}/backgrounds/gingham-hearts.png`,
+  printer: { pink: `${A}/printer/printer-pink.webp`, xmas: `${A}/printer/printer-xmas.webp` },
   boothIdle: `${A}/booth/booth-idle.png`,
   boothFlash: `${A}/booth/booth-flash.png`,
   boothPrint: `${A}/booth/booth-print.png`,
