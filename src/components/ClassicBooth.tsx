@@ -1,9 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Booth } from './Booth';
+import { ClassicLive } from './ClassicLive';
 import { Editor } from './editor/Editor';
 import { PermissionGate } from './PermissionGate';
-import { Printing } from './Printing';
 import { Setup } from './Setup';
 import { useCamera } from '../hooks/useCamera';
 import type { DateStamp } from '../lib/compose';
@@ -12,10 +11,10 @@ import { unlockAudio } from '../lib/sound';
 import type { TabProps } from './tabs';
 import { stampDate } from '../lib/util';
 
-type Screen = 'setup' | 'booth' | 'printing' | 'editor';
+type Screen = 'setup' | 'booth' | 'editor';
 
 /** How much the pink veil softens the street scene on each screen. */
-const VEIL: Record<Screen, number> = { setup: 0.2, booth: 0.55, printing: 0.15, editor: 0.6 };
+const VEIL: Record<Screen, number> = { setup: 0.2, booth: 0.3, editor: 0.6 };
 
 export function ClassicBooth({ setVeil, setHome }: TabProps) {
   const [screen, setScreen] = useState<Screen>('setup');
@@ -71,15 +70,6 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
     }
   }, [screen, camera.status]);
 
-  const handleShotsDone = useCallback(
-    (shots: string[]) => {
-      camera.stop(); // camera off as soon as the session is over
-      setPhotos(shots);
-      setScreen('printing');
-    },
-    [camera],
-  );
-
   useEffect(() => {
     window.scrollTo({ top: 0 });
     setVeil(VEIL[screen]);
@@ -100,17 +90,20 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
           transition={{ duration: 0.35, ease: 'easeOut' }}
         >
           {screen === 'setup' && <Setup value={config} onChange={setConfig} onContinue={requestCamera} />}
-          {screen === 'booth' && camera.stream && <Booth stream={camera.stream} layout={layout} onComplete={handleShotsDone} />}
-          {screen === 'printing' && (
-            <Printing
-              photos={photos}
+          {screen === 'booth' && (
+            <ClassicLive
+              stream={camera.stream}
               layout={layout}
-              stamp={stamp}
+              onShot={() => camera.stop()}
+              onEdit={(shots) => {
+                setPhotos(shots);
+                setScreen('editor');
+              }}
               onRetake={() => {
+                camera.stop();
                 setPhotos([]);
                 setScreen('setup');
               }}
-              onEdit={() => setScreen('editor')}
             />
           )}
           {screen === 'editor' && <Editor photos={photos} layout={layout} stamp={stamp} onStamp={setStamp} onStartOver={goHome} />}

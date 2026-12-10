@@ -301,7 +301,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <p className="text-[14px] font-bold lowercase tracking-wide text-ink-soft">heart booth</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark"><PxIcon name="heart" size={14} /> heart booth</span>
           <AnimatePresence mode="wait">
             <motion.h1
               key={title.join('|')}

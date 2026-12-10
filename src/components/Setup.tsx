@@ -40,7 +40,7 @@ export function Setup({ value, onChange, onContinue }: Props) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <p className="text-[14px] font-bold lowercase tracking-wide text-ink-soft">classic</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark"><PxIcon name="camera" size={14} /> classic</span>
           <h1 className="mt-3 font-display text-[40px] font-bold uppercase leading-[0.95] text-ink sm:text-[52px]">
             <span className="block">pick your</span>
             <span className="block">strip</span>

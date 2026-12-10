@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ASSETS } from '../lib/assets';
 import { canShareFiles, downloadBlob, exportFilename, shareBlob } from '../lib/export';
 import { sfx } from '../lib/sound';
-import { PxIcon, Toast } from './ui';
+import { PixelUi, PxIcon, Toast } from './ui';
 
 /** Where the paper slot is on booth-machine.png (912 × 1408). */
 const SLOT = { left: 486 / 912, width: 108 / 912, top: 1108 / 1408 };
@@ -30,7 +30,16 @@ const revokeTimers = new Map<string, ReturnType<typeof setTimeout>>();
  * printer steps (developing from pale to full colour), falls out, then
  * jumps up into your hands.
  */
-export function PrintOut({ strip, aspect, final, filename, onBack, onNew, newLabel = 'New booth' }: Props) {
+/** The editor's print-out keeps its original pixel look. */
+export function PrintOut(props: Props) {
+  return (
+    <PixelUi>
+      <PrintOutInner {...props} />
+    </PixelUi>
+  );
+}
+
+function PrintOutInner({ strip, aspect, final, filename, onBack, onNew, newLabel = 'New booth' }: Props) {
   const reduced = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(reduced ? 'big' : 'pull');
   const [toast, setToast] = useState<string | null>(null);

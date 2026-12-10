@@ -54,7 +54,9 @@ export function PrinterMachine({
   const src = ASSETS.printer[variant];
   const n = Math.min(strips.length, 3);
   const rest = REST[Math.max(0, n - 1)];
-  const sh = STRIP_W / aspect; // strip height in units
+  // a single strip gets as big as the window allows; two or three share it
+  const stripW = n === 1 ? Math.min(560, (FLOOR - SLOT_Y - 30) * aspect) : STRIP_W;
+  const sh = stripW / aspect; // strip height in units
   const per = PRINT + DROP + GAP;
   const [landed, setLanded] = useState(0);
 
@@ -105,7 +107,7 @@ export function PrinterMachine({
           }
           tops.push(pctY(landTop - 6), pctY(landTop));
           times.push((PRINT + DROP * 0.8) / total, 1);
-          const lefts = times.map((tt) => (tt * total <= PRINT ? pctX(675 - STRIP_W / 2) : pctX(rest[i].x - STRIP_W / 2)));
+          const lefts = times.map((tt) => (tt * total <= PRINT ? pctX(675 - stripW / 2) : pctX(rest[i].x - stripW / 2)));
           const rots = times.map((tt) => (tt * total <= PRINT ? 0 : rest[i].r));
           return (
             <motion.img
@@ -115,7 +117,7 @@ export function PrinterMachine({
               draggable={false}
               className="absolute"
               style={{
-                width: pctX(STRIP_W),
+                width: pctX(stripW),
                 zIndex: i,
                 boxShadow: '0 4px 10px rgba(107,39,71,.28)',
                 transformOrigin: '50% 100%',

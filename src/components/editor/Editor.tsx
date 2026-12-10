@@ -8,7 +8,7 @@ import { loadStickerImages, type Sticker, type StickerKind } from '../../lib/sti
 import { preloadUi, type IconName } from '../../lib/assets';
 import { sfx } from '../../lib/sound';
 import { loadImage } from '../../lib/util';
-import { Modal, PxIcon, Toast } from '../ui';
+import { Modal, PixelUi, PxIcon, Toast } from '../ui';
 import { BackgroundPanel, FilterPanel, FramePanel, LayoutPanel, StickerPanel } from './Controls';
 import { PreviewCanvas } from './PreviewCanvas';
 
@@ -37,7 +37,16 @@ interface Props {
 
 let stickerSeq = 0;
 
-export function Editor({ photos, layout, stamp, onStamp, onStartOver, onPrint, initialFrame, initialBackground }: Props) {
+/** The strip editor keeps its original pixel look. */
+export function Editor(props: Props) {
+  return (
+    <PixelUi>
+      <EditorInner {...props} />
+    </PixelUi>
+  );
+}
+
+function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, initialFrame, initialBackground }: Props) {
   const [tab, setTab] = useState<Tab>('frame');
   const [format, setFormat] = useState<Format>('portrait');
   const [filterId, setFilterId] = useState<FilterId>('original');

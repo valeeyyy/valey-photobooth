@@ -17,7 +17,7 @@ import { CountdownSprite, LiveVideo, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
 import { PxIcon, Toast } from '../ui';
 import { canShareFiles, downloadBlob } from '../../lib/export';
-import { PixelSprite, Snow } from './xmas';
+import { Snow } from './xmas';
 
 type Phase = 'intro' | 'stage' | 'countdown' | 'shooting' | 'collect' | 'printing' | 'editor';
 const N = 8; // poses, one per lyric line
@@ -510,10 +510,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <p className="text-[14px] font-bold lowercase tracking-wide text-ink-soft">xmas duo</p>
-          <div className="mt-3">
-            <PixelSprite name="tree" size={4} />
-          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark"><PxIcon name="sparkle" size={14} /> xmas duo</span>
           <AnimatePresence mode="wait">
             <motion.h1
               key={view}
