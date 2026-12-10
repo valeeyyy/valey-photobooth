@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Booth } from './Booth';
 import { Editor } from './editor/Editor';
-import { Landing } from './Landing';
 import { PermissionGate } from './PermissionGate';
 import { Printing } from './Printing';
 import { Setup } from './Setup';
@@ -13,13 +12,13 @@ import { unlockAudio } from '../lib/sound';
 import type { TabProps } from './tabs';
 import { stampDate } from '../lib/util';
 
-type Screen = 'landing' | 'setup' | 'booth' | 'printing' | 'editor';
+type Screen = 'setup' | 'booth' | 'printing' | 'editor';
 
 /** How much the pink veil softens the street scene on each screen. */
-const VEIL: Record<Screen, number> = { landing: 0, setup: 0.25, booth: 0.55, printing: 0.15, editor: 0.6 };
+const VEIL: Record<Screen, number> = { setup: 0.2, booth: 0.55, printing: 0.15, editor: 0.6 };
 
 export function ClassicBooth({ setVeil, setHome }: TabProps) {
-  const [screen, setScreen] = useState<Screen>('landing');
+  const [screen, setScreen] = useState<Screen>('setup');
   const [gateOpen, setGateOpen] = useState(false);
   const [config, setConfig] = useState<LayoutConfig>(DEFAULT_LAYOUT);
   const layout = useMemo(() => computeLayout(config), [config]);
@@ -61,7 +60,7 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
     camera.stop();
     setGateOpen(false);
     setPhotos([]);
-    setScreen('landing');
+    setScreen('setup');
   }, [camera]);
 
   // Never run the booth without a live stream.
@@ -84,7 +83,7 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
   useEffect(() => {
     window.scrollTo({ top: 0 });
     setVeil(VEIL[screen]);
-    setHome(screen === 'landing' ? undefined : () => goHomeRef.current());
+    setHome(screen === 'setup' ? undefined : () => goHomeRef.current());
   }, [screen, setVeil, setHome]);
   const goHomeRef = useRef(goHome);
   goHomeRef.current = goHome;
@@ -100,7 +99,6 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.35, ease: 'easeOut' }}
         >
-          {screen === 'landing' && <Landing onStart={() => setScreen('setup')} />}
           {screen === 'setup' && <Setup value={config} onChange={setConfig} onContinue={requestCamera} />}
           {screen === 'booth' && camera.stream && <Booth stream={camera.stream} layout={layout} onComplete={handleShotsDone} />}
           {screen === 'printing' && (

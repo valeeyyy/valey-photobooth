@@ -29,7 +29,7 @@ type View = 'start' | 'join' | 'opening' | 'hosting' | 'left' | 'joining' | 'noh
 const VIEWS: Record<View, { title: string[]; sub: string }> = {
   start: {
     title: ['8 poses', '1 song', 'together'],
-    sub: 'Open the booth and share the link. Once your other half joins, you’ll both appear in every frame, live, and strike all 8 poses to the same Christmas song.',
+    sub: 'Start the booth and share the link. Once your other half joins, you’ll both appear in every frame, live, and strike all 8 poses to the same Christmas song.',
   },
   join: {
     title: ['someone', 'saved you', 'a spot'],
@@ -540,7 +540,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           <div className="mt-6 flex flex-col items-start gap-3">
             {(view === 'start' || view === 'join') && (
               <button type="button" className="pxbtn pxbtn-lg" onClick={() => void enter()} data-sfx="none">
-                <PxIcon name="camera" size={18} /> {view === 'join' ? 'Join' : 'Open the booth'}
+                <PxIcon name="camera" size={18} /> {view === 'join' ? 'Join' : 'Start the booth'}
               </button>
             )}
             {(view === 'hosting' || view === 'left') && room.link && (
