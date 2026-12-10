@@ -10,7 +10,7 @@ import { stampDate } from '../../lib/util';
 import { Editor } from '../editor/Editor';
 import { PermissionGate } from '../PermissionGate';
 import { PrintOut } from '../PrintOut';
-import { CountdownSprite, LiveVideo, ShotFlash, StatusDot } from '../shared';
+import { CountdownSprite, LiveVideo, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
 import { PxIcon, Toast } from '../ui';
 
@@ -18,6 +18,9 @@ const CELLS = 9;
 export const PINK = '#FFAFCC';
 export const YELLOW = '#FFE99A';
 const REVIEW_MS = 2200;
+/** Each square is 4:3, so each person's half is 2:3. */
+const CELL_ASPECT = 4 / 3;
+const HALF_ASPECT = CELL_ASPECT / 2;
 
 /** A heart drawn across the whole 3 × 3 board, in a 300 × 300 box. */
 export const HEART_PATH = (() => {
@@ -111,7 +114,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const theirCount = theirs.filter(Boolean).length;
   const allDone = myCount === CELLS && theirCount === CELLS;
 
-  useEffect(() => setVeil(phase === 'intro' ? 0.25 : phase === 'board' ? 0.45 : 0.6), [phase, setVeil]);
+  useEffect(() => setVeil(phase === 'intro' ? 0.2 : phase === 'editor' ? 0.6 : 0.3), [phase, setVeil]);
 
   const leave = useCallback(() => {
     room.close();
@@ -162,7 +165,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
 
   const capture = useCallback(() => {
     const v = videoRef.current;
-    const url = v ? captureFrame(v, 0.5, true, 960, 0.85) : null;
+    const url = v ? captureFrame(v, HALF_ASPECT, true, 960, 0.85) : null;
     if (!url) {
       setTimeout(capture, 150);
       return;
@@ -207,12 +210,14 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
 
   // ---- the finished grid ----
   const makePhoto = async () => {
-    const S = 720;
+    const W = 960;
+    const H = 720;
     const pairs = await Promise.all(
       left.map((l, i) =>
-        composePair(l, right[i], S, S, [PINK, YELLOW], line ? (ctx) => drawHeartCell(ctx, i, S) : undefined),
+        composePair(l, right[i], W, H, [PINK, YELLOW], line ? (ctx) => drawHeartCell(ctx, i, W, H) : undefined),
       ),
     );
+    camera.stop();
     setPhotos(pairs);
     setPrintOut(null);
     setPhase('editor');
@@ -247,137 +252,190 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
     );
   }
 
+  const shooting = phase === 'shoot';
+  const legend = (
+    <div className="flex items-center gap-4 text-[15px] text-ink">
+      <span className="flex items-center gap-2">
+        <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: PINK, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'your friend' : 'you'}
+      </span>
+      <span className="flex items-center gap-2">
+        <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: YELLOW, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'you' : 'your friend'}
+      </span>
+    </div>
+  );
+
+  let title: string[];
+  let sub: string;
+  if (phase === 'intro') {
+    title = guest ? ['your friend', 'saved you', 'a half'] : ['nine squares', 'one heart'];
+    sub = guest
+      ? 'You’re yellow, they’re pink. Pose along the heart line in each square and your two halves finish the heart together.'
+      : 'You take the pink side of every square, your friend takes the yellow side. Pose along the heart line, then send the link so they can fill in their half.';
+  } else if (shooting) {
+    title = ['square', `${cell + 1} of 9`];
+    sub =
+      shot.k === 'countdown'
+        ? 'Hold still…'
+        : shot.k === 'review'
+          ? 'Nice! Moving to the next square…'
+          : 'Line yourself up with the heart in the glowing square, then press start.';
+  } else if (allDone) {
+    title = ['your heart', 'is ready'];
+    sub = 'Both halves are in. Turn the heart line on or off, then make it yours in the editor.';
+  } else {
+    title = ['our', 'heart'];
+    sub =
+      myCount === CELLS
+        ? 'Your half is done. Keep this page open while your friend takes theirs.'
+        : 'Tap any square to take or retake your half, or start from the first empty one.';
+  }
+
+  const boardW = 'min(calc(100vw - 32px), 680px, calc((100dvh - 150px) * 4 / 3))';
+
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-5 px-4 pb-8 pt-2" aria-label="Heart friend booth">
-      {phase === 'intro' && (
-        <motion.div className="pxpanel px-shadow flex max-w-[460px] flex-col items-center gap-4 text-center" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-          <Board left={blank()} right={blank()} size="min(58vw, 220px)" />
-          <h1 className="text-[28px] font-semibold uppercase leading-[1.05] text-ink">{guest ? 'your friend made a heart' : 'heart booth'}</h1>
-          <p className="max-w-[340px] text-[15px] leading-snug text-ink-soft">
-            {guest
-              ? 'You’re yellow, they’re pink. Pose along the heart line in each square and your hands finish the heart together.'
-              : 'Nine squares, one big heart. You’re pink, your friend is yellow. Pose along the heart line in each square, then send the link so your friend fills in their half.'}
+    <section className="flex flex-1 flex-col px-4 pb-8 pt-2 sm:px-8" aria-label="Heart friend booth">
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-6 lg:flex-row lg:justify-between lg:gap-10">
+        {/* left: the words and the buttons */}
+        <motion.div
+          className="w-full max-w-[440px] rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:max-w-[380px] lg:p-8"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <p className="text-[14px] font-bold lowercase tracking-wide text-ink-soft">heart booth</p>
+          <AnimatePresence mode="wait">
+            <motion.h1
+              key={title.join('|')}
+              className="mt-3 font-display text-[40px] font-bold uppercase leading-[0.95] text-ink sm:text-[48px]"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22 }}
+            >
+              {title.map((l) => (
+                <span key={l} className="block">
+                  {l}
+                </span>
+              ))}
+            </motion.h1>
+          </AnimatePresence>
+          <p className="mt-4 text-[16px] leading-relaxed text-ink-soft" aria-live="polite">
+            {sub}
           </p>
-          <div className="flex items-center gap-3 text-[14px] text-ink">
-            <span className="flex items-center gap-1.5">
-              <i className="inline-block h-3.5 w-3.5" style={{ background: PINK, boxShadow: '0 0 0 2px #9A3E67' }} /> {guest ? 'your friend' : 'you'}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <i className="inline-block h-3.5 w-3.5" style={{ background: YELLOW, boxShadow: '0 0 0 2px #9A3E67' }} /> {guest ? 'you' : 'your friend'}
-            </span>
-          </div>
-          <button type="button" className="pxbtn pxbtn-lg" onClick={() => void openBooth()} data-sfx="none">
-            <PxIcon name="heart" size={18} /> {guest ? 'Join' : 'Make a heart'}
-          </button>
-        </motion.div>
-      )}
 
-      {phase === 'board' && (
-        <>
-          <div className="text-center">
-            <h1 className="text-[22px] font-semibold uppercase text-ink">{allDone ? 'your heart is ready' : 'our heart'}</h1>
-            <p className="mt-1 text-[15px] text-ink-soft">
-              you {myCount}/9 · {guest ? 'them' : 'your friend'} {theirCount}/9
-            </p>
-          </div>
-          <motion.div className="pxpanel px-shadow" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
-            <Board left={left} right={right} size="min(calc(100vw - 84px), calc(100dvh - 380px), 520px)" showLine onCell={(i) => void startShooting(i)} mineSide={me} />
-          </motion.div>
-          <div className="flex flex-col items-center gap-3">
-            {room.role === 'host' && room.link && !connected && (
-              <div className="flex max-w-[92vw] items-center gap-2">
-                <span className="pxinput max-w-[min(70vw,420px)] truncate text-[13px]">{room.link}</span>
-                <button type="button" className="pxbtn pxbtn-sm" onClick={() => void copy()}>
-                  <PxIcon name="share" size={13} /> Send link
-                </button>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {myCount < CELLS && (
-                <button type="button" className="pxbtn" onClick={() => void startShooting()} data-sfx="none">
-                  <PxIcon name="camera" size={16} /> {myCount ? `Continue (${myCount}/9)` : 'Take my 9 photos'}
-                </button>
-              )}
-              {allDone && (
-                <>
-                  <button type="button" className="pxchip px-2" aria-pressed={line} onClick={() => setLine((v) => !v)} data-sfx="select">
-                    Heart line: {line ? 'On' : 'Off'}
-                  </button>
-                  <button type="button" className="pxbtn pxbtn-berry" onClick={() => void makePhoto()}>
-                    <PxIcon name="magic-wand" size={15} /> Edit our photo
-                  </button>
-                </>
-              )}
+          {phase !== 'intro' && (
+            <div className="mt-4 flex items-center gap-4 text-[15px] font-bold text-ink">
+              <span className="flex items-center gap-2">
+                <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: me === 'l' ? PINK : YELLOW, boxShadow: '0 0 0 1.5px #9A3E67' }} /> you {myCount}/9
+              </span>
+              <span className="flex items-center gap-2">
+                <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: me === 'l' ? YELLOW : PINK, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'them' : 'friend'} {theirCount}/9
+              </span>
             </div>
-            {myCount === CELLS && theirCount < CELLS && <p className="text-[14px] text-ink-soft">Keep this page open while your friend takes their half.</p>}
-            <StatusDot on={connected}>{STATUS[room.status]}</StatusDot>
-          </div>
-        </>
-      )}
+          )}
+          {phase === 'intro' && <div className="mt-4">{legend}</div>}
 
-      {phase === 'shoot' && (
-        <>
-          <div className="text-center">
-            <h1 className="text-[22px] font-semibold uppercase text-ink">square {cell + 1} of 9</h1>
-            <p className="mt-1 text-[15px] text-ink-soft">pose along the heart line</p>
-          </div>
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-            <motion.div className="pxpanel px-shadow" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
-              <div className="relative grid grid-cols-2 overflow-hidden" style={{ width: 'min(calc(100vw - 84px), calc(100dvh - 330px), 560px)', aspectRatio: '1' }}>
-                {(['l', 'r'] as const).map((side) => {
-                  const isMe = side === me;
-                  const photo = side === 'l' ? left[cell] : right[cell];
-                  const color = side === 'l' ? PINK : YELLOW;
-                  return (
-                    <div key={side} className="relative overflow-hidden" style={{ background: color }}>
-                      {isMe ? (
-                        <>
-                          <LiveVideo ref={videoRef} stream={camera.stream} label="Your camera" className={videoReady ? '' : 'opacity-0'} />
-                          <VideoReadyWatch video={videoRef} stream={camera.stream} onReady={setVideoReady} />
-                          <AnimatePresence>
-                            {shot.k === 'review' && photo && (
-                              <motion.img key={`${cell}-${flash}`} src={photo} alt={`Your half of square ${cell + 1}`} className="absolute inset-0 h-full w-full object-cover" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-                            )}
-                          </AnimatePresence>
-                        </>
-                      ) : photo ? (
-                        <img src={photo} alt="Your friend’s half" className="absolute inset-0 h-full w-full object-cover" />
-                      ) : (
-                        <div className="absolute inset-0 grid place-items-center p-2 text-center text-[14px] text-ink-soft">{guest ? 'their half' : 'your friend’s half'}</div>
-                      )}
-                      <span className="absolute bottom-2 left-2 bg-paper/85 px-1.5 text-[12px] uppercase tracking-wider text-ink">{isMe ? 'you' : 'friend'}</span>
-                    </div>
-                  );
-                })}
-                <HeartLine cell={cell} width={4} />
-                <CountdownSprite n={shot.k === 'countdown' ? shot.n : null} id={`h${cell}`} />
-                <ShotFlash k={flash} />
-              </div>
-            </motion.div>
-            <div className="pxpanel hidden sm:block">
-              <Board left={left} right={right} size="150px" showLine current={cell} mineSide={me} />
-            </div>
-          </div>
-
-          <div className="flex min-h-[64px] items-center justify-center gap-3">
-            {shot.k === 'ready' && (
-              <button type="button" className="pxbtn" onClick={() => videoReady && setShot({ k: 'countdown', n: 3 })} disabled={!videoReady}>
-                <PxIcon name="camera" size={16} /> Start
+          <div className="mt-6 flex flex-col gap-3">
+            {phase === 'intro' && (
+              <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => void openBooth()} data-sfx="none">
+                <PxIcon name="heart" size={18} /> {guest ? 'Join' : 'Start the booth'}
               </button>
             )}
-            {shot.k === 'review' && (
+
+            {phase === 'board' && (
               <>
-                <button type="button" className="pxbtn pxbtn-cream" onClick={() => setShot({ k: 'countdown', n: 3 })} aria-label={`Retake square ${cell + 1}`}>
-                  <PxIcon name="retake" size={15} /> Retake
-                </button>
-                <button type="button" className="pxbtn" onClick={nextCell} autoFocus>
-                  {mine.filter(Boolean).length === CELLS ? 'Done' : 'Next'} <PxIcon name={mine.filter(Boolean).length === CELLS ? 'check' : 'arrow-right'} size={14} />
-                </button>
+                {myCount < CELLS && (
+                  <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => void startShooting()} data-sfx="none">
+                    <PxIcon name="camera" size={18} /> {myCount ? `Continue (${myCount}/9)` : 'Take my 9 photos'}
+                  </button>
+                )}
+                {allDone && (
+                  <>
+                    <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => void makePhoto()}>
+                      <PxIcon name="magic-wand" size={17} /> Edit our photo
+                    </button>
+                    <button type="button" className="pxchip w-full" aria-pressed={line} onClick={() => setLine((v) => !v)} data-sfx="select">
+                      Heart line on the photo: {line ? 'On' : 'Off'}
+                    </button>
+                  </>
+                )}
+                {room.role === 'host' && room.link && !connected && (
+                  <div className="rounded-2xl bg-blush/50 p-3">
+                    <button type="button" className="pxbtn w-full" onClick={() => void copy()}>
+                      <PxIcon name="share" size={15} /> Send the link
+                    </button>
+                    <p className="mt-2 break-all text-[13px] text-ink-soft">{room.link}</p>
+                  </div>
+                )}
               </>
             )}
+
+            {shooting && (
+              <>
+                {shot.k === 'ready' && (
+                  <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => videoReady && setShot({ k: 'countdown', n: 3 })} disabled={!videoReady}>
+                    <PxIcon name="camera" size={18} /> Start
+                  </button>
+                )}
+                {shot.k === 'review' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <button type="button" className="pxbtn pxbtn-cream w-full" onClick={() => setShot({ k: 'countdown', n: 3 })} aria-label={`Retake square ${cell + 1}`}>
+                      <PxIcon name="retake" size={15} /> Retake
+                    </button>
+                    <button type="button" className="pxbtn w-full" onClick={nextCell} autoFocus>
+                      {myCount === CELLS ? 'Done' : 'Next'} <PxIcon name={myCount === CELLS ? 'check' : 'arrow-right'} size={14} />
+                    </button>
+                  </div>
+                )}
+                {shot.k !== 'countdown' && (
+                  <button type="button" className="text-left text-[15px] font-bold text-rose-dark underline-offset-4 hover:underline" onClick={stopShooting}>
+                    ← Back to the board
+                  </button>
+                )}
+              </>
+            )}
+
+            {phase !== 'intro' && <StatusDot on={connected}>{STATUS[room.status]}</StatusDot>}
           </div>
-        </>
-      )}
+        </motion.div>
+
+        {/* right: the board, where the photos are taken */}
+        <motion.div className="relative flex flex-1 items-center justify-center" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
+          <div className="relative rounded-[18px] bg-white p-2 shadow-[0_0_0_2px_#6B2747,10px_12px_0_rgba(107,39,71,.16)]" style={{ width: boardW }}>
+            <Board
+              left={left}
+              right={right}
+              current={shooting ? cell : undefined}
+              mineSide={phase === 'intro' ? undefined : me}
+              onCell={phase === 'board' ? (i) => void startShooting(i) : shooting && shot.k !== 'countdown' ? (i) => { setCell(i); setShot({ k: 'ready' }); } : undefined}
+              live={
+                shooting
+                  ? (
+                    <>
+                      <LiveVideo ref={videoRef} stream={camera.stream} label="Your camera" className={videoReady ? '' : 'opacity-0'} />
+                      <VideoReadyWatch video={videoRef} stream={camera.stream} onReady={setVideoReady} />
+                      <AnimatePresence>
+                        {shot.k === 'review' && mine[cell] && (
+                          <motion.img key={`${cell}-${flash}`} src={mine[cell]!} alt={`Your half of square ${cell + 1}`} className="absolute inset-0 h-full w-full object-cover" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+                        )}
+                      </AnimatePresence>
+                    </>
+                  )
+                  : null
+              }
+              overlay={
+                shooting ? (
+                  <>
+                    <CountdownSprite n={shot.k === 'countdown' ? shot.n : null} id={`h${cell}`} plain />
+                    {flash > 0 && (
+                      <motion.span key={`f${flash}`} className="pointer-events-none absolute inset-0 z-20 bg-white" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }} aria-hidden="true" />
+                    )}
+                  </>
+                ) : null
+              }
+            />
+          </div>
+        </motion.div>
+      </div>
 
       <PermissionGate open={gate} status={camera.status} error={camera.error} onAllow={() => void startShooting()} onClose={() => setGate(false)} />
       <Toast message={toast} />
@@ -401,61 +459,65 @@ function VideoReadyWatch({ video, stream, onReady }: { video: React.RefObject<HT
   return null;
 }
 
-/** The 3 × 3 board: each square is pink (left) | yellow (right). */
+/** The 3 × 3 board of 4:3 squares, each pink (left) | yellow (right), with one heart across it. */
 function Board({
   left,
   right,
-  size,
-  showLine = true,
   current,
   onCell,
   mineSide,
+  live,
+  overlay,
 }: {
   left: (string | null)[];
   right: (string | null)[];
-  size: string;
-  showLine?: boolean;
   current?: number;
   onCell?: (i: number) => void;
   mineSide?: 'l' | 'r';
+  /** What fills my half of the current square (the live camera). */
+  live?: React.ReactNode;
+  /** Drawn over the whole current square (countdown, flash). */
+  overlay?: React.ReactNode;
 }) {
   return (
-    <div className="relative grid grid-cols-3 bg-white" style={{ width: size, aspectRatio: '1' }}>
+    <div className="relative grid grid-cols-3 gap-[6px] overflow-hidden rounded-[12px]" style={{ aspectRatio: '4 / 3' }}>
       {Array.from({ length: CELLS }, (_, i) => {
+        const isCurrent = current === i;
         const inner = (
           <>
             {(['l', 'r'] as const).map((s) => {
               const src = s === 'l' ? left[i] : right[i];
+              const isLive = isCurrent && live && s === mineSide;
               return (
                 <span key={s} className="relative block h-full overflow-hidden" style={{ background: s === 'l' ? PINK : YELLOW }}>
-                  {src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+                  {isLive ? live : src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
                 </span>
               );
             })}
+            {isCurrent && overlay}
           </>
         );
-        const cls = `relative grid grid-cols-2 ${current === i ? 'z-10 outline outline-[3px] outline-berry' : ''}`;
-        const style = { boxShadow: 'inset 0 0 0 1.5px #fff' };
+        const cls = `relative grid grid-cols-2 overflow-hidden ${isCurrent ? 'z-10 ring-[3px] ring-inset ring-berry' : ''} ${onCell ? 'cursor-pointer transition hover:brightness-[1.04]' : ''}`;
         const mineDone = mineSide && (mineSide === 'l' ? left[i] : right[i]);
         return onCell ? (
-          <button key={i} type="button" className={cls} style={style} onClick={() => onCell(i)} aria-label={`Square ${i + 1}${mineDone ? ', retake your half' : ', take your half'}`}>
+          <button key={i} type="button" className={cls} onClick={() => onCell(i)} aria-label={`Square ${i + 1}${mineDone ? ', retake your half' : ', take your half'}`}>
             {inner}
           </button>
         ) : (
-          <div key={i} className={cls} style={style}>
+          <div key={i} className={cls}>
             {inner}
           </div>
         );
       })}
-      {showLine && <HeartLine />}
+      <HeartLine width={3.5} className="z-20" />
     </div>
   );
 }
 
 /** Draw the dashed heart segment for one square onto its photo. */
-function drawHeartCell(ctx: CanvasRenderingContext2D, i: number, S: number) {
+function drawHeartCell(ctx: CanvasRenderingContext2D, i: number, W: number, H: number) {
   ctx.save();
-  ctx.scale(S / 100, S / 100);
+  ctx.scale(W / 100, H / 100);
   ctx.translate(-(i % 3) * 100, -Math.floor(i / 3) * 100);
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2.4;
