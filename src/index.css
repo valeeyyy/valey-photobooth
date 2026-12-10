@@ -18,8 +18,16 @@
     min-height: 100%;
   }
   body {
-    @apply bg-paper font-pixel text-ink antialiased;
-    font-weight: 500;
+    @apply bg-paper font-sans text-ink antialiased;
+    font-weight: 600;
+    font-size: 16px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.01em;
   }
   :focus-visible {
     outline: 2px dashed #9a3e67;
@@ -40,8 +48,14 @@
     position: fixed;
     inset: 0;
     z-index: 0;
-    background: #ffe3ee url('/assets/backgrounds/street.png') center bottom / cover no-repeat;
-    image-rendering: pixelated;
+    background: #ffe3ee;
+  }
+  .scene img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center bottom;
+    user-select: none;
   }
   .scene-veil {
     position: fixed;
@@ -67,9 +81,10 @@
     border-image: url('/assets/ui/button-pink-9.png') 64 56 fill stretch;
     padding: calc(var(--px) * 2) calc(var(--px) * 3) 0;
     image-rendering: pixelated;
-    font-family: 'Pixelify Sans', ui-monospace, monospace;
+    font-family: 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif;
     font-weight: 600;
-    font-size: calc(var(--px) * 6.6);
+    font-size: 17px;
+    letter-spacing: 0.01em;
     line-height: 1;
     color: #6b2747;
     white-space: nowrap;
@@ -105,10 +120,12 @@
     filter: grayscale(0.5) opacity(0.6);
   }
   .pxbtn-sm {
-    --px: 1.9px;
+    --px: 2.2px;
+    font-size: 15px;
   }
   .pxbtn-lg {
-    --px: 3.4px;
+    --px: 3.2px;
+    font-size: 21px;
   }
 
   .pxbtn-berry {
@@ -165,7 +182,8 @@
 
   /* --- Chips (segmented options, tabs, inputs) ---------------------------- */
   .pxchip {
-    --px: 2px;
+    --px: 2.2px;
+    font-family: 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -176,9 +194,9 @@
     border-image: url('/assets/ui/chip-ivory-9.png') 32 48 40 fill stretch;
     padding: 0 calc(var(--px) * 1);
     image-rendering: pixelated;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.1;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.15;
     color: #8a3a5e;
     transition: transform 0.15s steps(2);
   }
@@ -273,7 +291,7 @@
   }
 
   .label {
-    @apply text-[12px] font-semibold uppercase tracking-[0.14em] text-rose-dark;
+    @apply font-display text-[13px] font-semibold uppercase tracking-[0.12em] text-rose-dark;
   }
 
   /* Pixel range slider with a heart thumb */

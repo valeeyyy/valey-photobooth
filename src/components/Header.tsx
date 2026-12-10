@@ -25,7 +25,7 @@ export function Header({ muted, onToggleMute, onHome, tab, onTab }: Props) {
           <button
             key={t.id}
             type="button"
-            className="pxchip whitespace-nowrap px-1 text-[12px] sm:px-2 sm:text-[13px]"
+            className="pxchip whitespace-nowrap px-1 text-[13px] sm:px-2 sm:text-[14px]"
             aria-pressed={tab === t.id}
             aria-label={t.long}
             title={t.long}

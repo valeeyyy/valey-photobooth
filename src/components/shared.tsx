@@ -81,7 +81,7 @@ export function ShotFlash({ k }: { k: number }) {
 
 export function StatusDot({ on, children }: { on: boolean; children: React.ReactNode }) {
   return (
-    <p className="flex items-center justify-center gap-2 text-[13px] text-ink-soft" aria-live="polite">
+    <p className="flex items-center justify-center gap-2 text-[14px] text-ink-soft" aria-live="polite">
       <span className={`inline-block h-2.5 w-2.5 ${on ? 'bg-[#4FAE6E]' : 'bg-ink-mute'} ${on ? '' : 'animate-pulse'}`} style={{ boxShadow: '0 0 0 2px #fff' }} />
       {children}
     </p>

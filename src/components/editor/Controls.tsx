@@ -54,7 +54,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       aria-label={label}
       data-sfx="select"
       onClick={() => onChange(!checked)}
-      className="pxchip w-[68px] shrink-0 text-[12px]"
+      className="pxchip w-[68px] shrink-0 text-[13px]"
     >
       {checked ? 'On' : 'Off'}
     </button>
@@ -108,7 +108,7 @@ export function LayoutPanel({
             value={stamp.text}
             disabled={!stamp.show}
             onChange={(e) => onStamp({ ...stamp, text: e.target.value })}
-            className="pxinput min-w-0 flex-1 text-[14px] disabled:opacity-40"
+            className="pxinput min-w-0 flex-1 text-[15px] disabled:opacity-40"
           />
         </div>
         <div className={stamp.show ? '' : 'pointer-events-none opacity-40'}>
@@ -122,7 +122,7 @@ export function LayoutPanel({
               style: {
                 fontFamily: STAMP_FONTS[id].css.match(/px (.*)$/)?.[1],
                 fontStyle: id === 'serif' ? 'italic' : undefined,
-                fontSize: id === 'script' ? 16 : id === 'serif' ? 15 : 13,
+                fontSize: id === 'script' ? 18 : id === 'serif' ? 17 : 15,
               },
             }))}
           />
@@ -246,7 +246,7 @@ export function FilterPanel({
               <span data-on={active} className="pxtile block overflow-hidden bg-blush" style={{ aspectRatio: String(aspect) }}>
                 {thumbs[f.id] && <img src={thumbs[f.id]} alt="" className="h-full w-full object-cover" style={{ imageRendering: 'auto' }} />}
               </span>
-              <span className={`mt-1 block truncate text-[11px] ${active ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{f.name}</span>
+              <span className={`mt-1 block truncate text-[12px] ${active ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{f.name}</span>
             </button>
           );
         })}
@@ -263,7 +263,7 @@ export function FilterPanel({
             onChange={(e) => onIntensity(Number(e.target.value))}
             className="pxrange flex-1"
           />
-          <span className="w-9 text-right text-[12px] tabular-nums text-ink-soft">{intensity}</span>
+          <span className="w-9 text-right text-[13px] tabular-nums text-ink-soft">{intensity}</span>
         </div>
       </Group>
     </div>

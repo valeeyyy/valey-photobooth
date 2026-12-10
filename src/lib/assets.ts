@@ -6,7 +6,12 @@
 const A = '/assets';
 
 export const ASSETS = {
-  street: `${A}/backgrounds/street.png`,
+  /** Scene backgrounds per theme: wide (16:9) for desktop, tall (9:16) for phones. */
+  scenes: {
+    default: { wide: `${A}/backgrounds/default-wide.jpg`, tall: `${A}/backgrounds/default-tall.jpg` },
+    christmas: { wide: `${A}/backgrounds/christmas-wide.jpg`, tall: `${A}/backgrounds/christmas-tall.jpg` },
+    valentine: { wide: `${A}/backgrounds/valentine-wide.jpg`, tall: `${A}/backgrounds/valentine-tall.jpg` },
+  },
   gingham: `${A}/backgrounds/gingham-hearts.png`,
   boothIdle: `${A}/booth/booth-idle.png`,
   boothFlash: `${A}/booth/booth-flash.png`,
@@ -70,7 +75,9 @@ export function preloadImage(src: string): Promise<HTMLImageElement> {
 /** Warm the cache for the images the UI needs right away. */
 export function preloadUi(): Promise<unknown> {
   const list = [
-    ASSETS.street,
+    ASSETS.scenes.default.tall,
+    ASSETS.scenes.christmas.tall,
+    ASSETS.scenes.valentine.tall,
     ASSETS.gingham,
     ASSETS.boothIdle,
     ASSETS.boothFlash,

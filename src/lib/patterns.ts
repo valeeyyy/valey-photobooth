@@ -8,7 +8,7 @@ import { ASSETS, cachedImage, preloadImage } from './assets';
 import { makeCanvas, mulberry32 } from './util';
 
 type Ctx = CanvasRenderingContext2D;
-export type PaperCategory = 'Pixel' | 'Solid' | 'Patterns' | 'Aesthetic' | 'Seasonal';
+export type PaperCategory = 'Scenes' | 'Pixel' | 'Solid' | 'Patterns' | 'Aesthetic' | 'Seasonal';
 
 export interface PaperDef {
   id: string;
@@ -743,20 +743,42 @@ LIST.unshift(
     busy: true,
     image: { src: ASSETS.gingham, mode: 'tile', scale: 0.5 },
   },
+);
+
+// Illustrated scenes (the page backgrounds)
+LIST.unshift(
   {
-    id: 'pixel-street',
-    label: 'Pixel street',
-    category: 'Pixel',
+    id: 'scene-street',
+    label: 'Pink street',
+    category: 'Scenes',
     color: '#F9D3E0',
     ink: '#9A3E67',
     busy: true,
-    image: { src: ASSETS.street, mode: 'cover' },
+    image: { src: ASSETS.scenes.default.tall, mode: 'cover' },
+  },
+  {
+    id: 'scene-christmas',
+    label: 'Christmas',
+    category: 'Scenes',
+    color: '#E6DDF2',
+    ink: '#9A3E67',
+    busy: true,
+    image: { src: ASSETS.scenes.christmas.tall, mode: 'cover' },
+  },
+  {
+    id: 'scene-valentine',
+    label: 'Rose garden',
+    category: 'Scenes',
+    color: '#FAD9DC',
+    ink: '#9A3E67',
+    busy: true,
+    image: { src: ASSETS.scenes.valentine.tall, mode: 'cover' },
   },
 );
 
 export const PAPERS: Record<string, PaperDef> = Object.fromEntries(LIST.map((p) => [p.id, p]));
 export const PAPER_LIST = LIST;
-export const CATEGORIES: PaperCategory[] = ['Pixel', 'Solid', 'Patterns', 'Aesthetic', 'Seasonal'];
+export const CATEGORIES: PaperCategory[] = ['Scenes', 'Pixel', 'Solid', 'Patterns', 'Aesthetic', 'Seasonal'];
 export type PaperId = string;
 
 const tileCache = new Map<string, HTMLCanvasElement>();

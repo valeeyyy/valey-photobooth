@@ -70,7 +70,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const [line, setLine] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [printOut, setPrintOut] = useState<{ strip: string; final: Blob; format: Format } | null>(null);
-  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'pixel' }));
+  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'rounded' }));
   const [toast, setToast] = useState<string | null>(null);
   const [gate, setGate] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -228,7 +228,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   if (phase === 'editor') {
     return (
       <>
-        <Editor photos={photos} layout={layout} stamp={stamp} onStamp={setStamp} onStartOver={() => setPhase('board')} onPrint={setPrintOut} initialBackground="valentine" />
+        <Editor photos={photos} layout={layout} stamp={stamp} onStamp={setStamp} onStartOver={() => setPhase('board')} onPrint={setPrintOut} initialBackground="scene-valentine" />
         <AnimatePresence>
           {printOut && (
             <PrintOut
@@ -253,12 +253,12 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         <motion.div className="pxpanel px-shadow flex max-w-[460px] flex-col items-center gap-4 text-center" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
           <Board left={blank()} right={blank()} size="min(58vw, 220px)" />
           <h1 className="text-[28px] font-semibold uppercase leading-[1.05] text-ink">{guest ? 'your friend made a heart' : 'heart booth'}</h1>
-          <p className="max-w-[340px] text-[14px] leading-snug text-ink-soft">
+          <p className="max-w-[340px] text-[15px] leading-snug text-ink-soft">
             {guest
               ? 'You’re yellow, they’re pink. Pose along the heart line in each square and your hands finish the heart together.'
               : 'Nine squares, one big heart. You’re pink, your friend is yellow. Pose along the heart line in each square, then send the link so your friend fills in their half.'}
           </p>
-          <div className="flex items-center gap-3 text-[13px] text-ink">
+          <div className="flex items-center gap-3 text-[14px] text-ink">
             <span className="flex items-center gap-1.5">
               <i className="inline-block h-3.5 w-3.5" style={{ background: PINK, boxShadow: '0 0 0 2px #9A3E67' }} /> {guest ? 'your friend' : 'you'}
             </span>
@@ -276,7 +276,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         <>
           <div className="text-center">
             <h1 className="text-[22px] font-semibold uppercase text-ink">{allDone ? 'your heart is ready' : 'our heart'}</h1>
-            <p className="mt-1 text-[14px] text-ink-soft">
+            <p className="mt-1 text-[15px] text-ink-soft">
               you {myCount}/9 · {guest ? 'them' : 'your friend'} {theirCount}/9
             </p>
           </div>
@@ -286,7 +286,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
           <div className="flex flex-col items-center gap-3">
             {room.role === 'host' && room.link && !connected && (
               <div className="flex max-w-[92vw] items-center gap-2">
-                <span className="pxinput max-w-[min(70vw,420px)] truncate text-[12px]">{room.link}</span>
+                <span className="pxinput max-w-[min(70vw,420px)] truncate text-[13px]">{room.link}</span>
                 <button type="button" className="pxbtn pxbtn-sm" onClick={() => void copy()}>
                   <PxIcon name="share" size={13} /> Send link
                 </button>
@@ -309,7 +309,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
                 </>
               )}
             </div>
-            {myCount === CELLS && theirCount < CELLS && <p className="text-[13px] text-ink-soft">Keep this page open while your friend takes their half.</p>}
+            {myCount === CELLS && theirCount < CELLS && <p className="text-[14px] text-ink-soft">Keep this page open while your friend takes their half.</p>}
             <StatusDot on={connected}>{STATUS[room.status]}</StatusDot>
           </div>
         </>
@@ -319,7 +319,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         <>
           <div className="text-center">
             <h1 className="text-[22px] font-semibold uppercase text-ink">square {cell + 1} of 9</h1>
-            <p className="mt-1 text-[14px] text-ink-soft">pose along the heart line</p>
+            <p className="mt-1 text-[15px] text-ink-soft">pose along the heart line</p>
           </div>
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
             <motion.div className="pxpanel px-shadow" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
@@ -343,9 +343,9 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
                       ) : photo ? (
                         <img src={photo} alt="Your friend’s half" className="absolute inset-0 h-full w-full object-cover" />
                       ) : (
-                        <div className="absolute inset-0 grid place-items-center p-2 text-center text-[13px] text-ink-soft">{guest ? 'their half' : 'your friend’s half'}</div>
+                        <div className="absolute inset-0 grid place-items-center p-2 text-center text-[14px] text-ink-soft">{guest ? 'their half' : 'your friend’s half'}</div>
                       )}
-                      <span className="absolute bottom-2 left-2 bg-paper/85 px-1.5 text-[11px] uppercase tracking-wider text-ink">{isMe ? 'you' : 'friend'}</span>
+                      <span className="absolute bottom-2 left-2 bg-paper/85 px-1.5 text-[12px] uppercase tracking-wider text-ink">{isMe ? 'you' : 'friend'}</span>
                     </div>
                   );
                 })}

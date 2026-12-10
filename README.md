@@ -1,6 +1,6 @@
 # photobooth
 
-A cute pixel-art photobooth that runs entirely in the browser. Walk up to the pink booth on a pixel street, pick how many cuts you want and the orientation, take your photos, watch the strip drop from a heart rod, then decorate it with frames, filters, backgrounds, a date stamp and pixel stickers. Download it as a transparent strip, a 4:5 portrait or a 9:16 story.
+A cute pixel-art photobooth that runs entirely in the browser. Walk up to the pink booth on an illustrated pink street, pick how many cuts you want and the orientation, take your photos, watch the strip drop from a heart rod, then decorate it with frames, filters, backgrounds, a date stamp and pixel stickers. Download it as a transparent strip, a 4:5 portrait or a 9:16 story.
 
 The site has three booths, one per tab:
 
@@ -48,14 +48,14 @@ On Vercel or Netlify, use build command `npm run build` and output directory `di
 
 All UI art comes from the pixel-art assets in `public/assets/`:
 
-- **Backgrounds:** the pink street scene is behind every screen, with a light pink veil on busy screens. The gingham-hearts tile is a frame and background option.
+- **Backgrounds:** each booth has its own illustrated scene: a pink street (Classic), a gingerbread Christmas wonderland (Xmas duo) and a rose garden at sunset (Heart). Each has a wide 16:9 version for desktop and a tall 9:16 version for phones; the page picks one by screen shape and crossfades when you switch tabs. A light pink veil sits over busy screens. The three scenes and the gingham-hearts tile are also frame and background options in the editor. The originals are in `design/flow/` and the prompts used to make them are in `design/flow-prompts.md`.
 - **Booth machine:** idle, flash and printing states.
 - **UI parts:** buttons (pink, cream, berry, blush, ivory, rose) and panels. They're drawn as 9-slices (`*-9.png`), so they can be any size without stretching the bow.
 - **Pixel icons:** used for every control.
 - **Countdown and flash:** sprite numbers for the 3‑2‑1 countdown, plus a flash burst.
 - **Rod and stickers:** the heart rod the strip hangs from, and 35 stickers.
 
-The font is Pixelify Sans.
+The fonts are Fredoka for headings, buttons and chips, and Nunito for body text: rounded and easy to read. Pixelify Sans is only kept as a date stamp option.
 
 ### How the images were made HD
 
@@ -110,7 +110,7 @@ The song is "Jingle Bells" (James Lord Pierpont, 1857, public domain), played as
 
 ```
 src/
-  App.tsx                   tab shell: street background, header with the booth tabs, active booth
+  App.tsx                   tab shell: per-booth scene background, header with the booth tabs, active booth
   hooks/useCamera.ts        getUserMedia lifecycle, error mapping, stops all tracks
   components/
     ui.tsx                  Modal (pixel panel popup), Toast, MiniStrip diagram, PxIcon
@@ -147,7 +147,7 @@ src/
   index.css                 pixel UI: .pxbtn, .pxchip, .pxpanel, .pxmodal, .pxtile, .pxrange (9-slice border-image)
 
 public/assets/
-  backgrounds/              street.png, gingham-hearts.png
+  backgrounds/              default / christmas / valentine scenes (-wide.jpg 16:9, -tall.jpg 9:16), gingham-hearts.png
   booth/                    booth-idle, booth-flash, booth-print, booth-machine
   countdown/                countdown-3, countdown-2, countdown-1
   decor/                    camera, heart-rod
@@ -156,7 +156,8 @@ public/assets/
   stickers/                 35 stickers (bow, bunny, cat, cherries, cupcake, heart-wings, love-letter, potion, ticket, …)
   ui/                       button-*, button-*-9, button-*-bow, chip-*-9, panel, panel-9, panel-bow, label-plate, plate-9, plate-bow
 
-design/originals/           the 13 original images, renamed (street-background, booth-machine, icons, …)
+design/originals/           the original pixel images, renamed (booth-machine, icons, …)
+design/flow/                the illustrated scene originals (bg-*-wide.jpg, bg-*-tall.jpg)
 ```
 
 ## Strip layout
@@ -174,7 +175,8 @@ Measurements are in strip pixels (`src/lib/layout.ts`). Side padding is 44, the 
 
 ## Frames
 
-- **Pixel:** pixel gingham hearts, pixel street.
+- **Scenes:** pink street, Christmas, rose garden.
+- **Pixel:** pixel gingham hearts.
 - **Solid:** white, cream, black, blush, baby blue, butter, sage, lavender, mocha, cherry.
 - **Patterns:** small and big dots; pink, red and blue gingham; thin, candy and pastel stripes; pastel and black/white checkerboard; hearts; cherries; tiny stars; ditsy floral; bows; leopard; cow; plaid; wavy; grid paper; lace.
 - **Aesthetic:** coquette, Y2K chrome, film negative, polaroid, kraft, newspaper, pastel gradient, sky, strawberry, cute icons.
@@ -206,5 +208,5 @@ Backgrounds use the same set, or an uploaded image.
 - **Review lasts 2.5 s** before moving on automatically. Change `REVIEW_MS` in `Booth.tsx` to adjust it.
 - **The camera card appears once per visit.** After you allow the camera, later sessions start it directly.
 - **Captures are capped at 1200 px** on the longest side.
-- **Fonts** come from Google Fonts: Pixelify Sans for the UI, plus Cormorant Garamond, DM Mono, Pinyon Script, Special Elite and VT323 for date stamps and the digicam filter.
+- **Fonts** come from Google Fonts: Fredoka and Nunito for the UI, plus Pixelify Sans, Cormorant Garamond, DM Mono, Pinyon Script, Special Elite and VT323 for date stamps and the digicam filter.
 - **The Share button** only appears where the browser can share files, which is most phones.

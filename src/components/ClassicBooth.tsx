@@ -24,7 +24,7 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
   const [config, setConfig] = useState<LayoutConfig>(DEFAULT_LAYOUT);
   const layout = useMemo(() => computeLayout(config), [config]);
   const [photos, setPhotos] = useState<string[]>([]);
-  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'pixel' }));
+  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'rounded' }));
   const camera = useCamera();
   // Set once the user has said yes in our own camera dialog this visit.
   const consented = useRef(false);

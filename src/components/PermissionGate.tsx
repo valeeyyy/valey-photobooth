@@ -46,7 +46,7 @@ export function PermissionGate({ open, status, error, onAllow, onClose }: Props)
       <h2 id="gate-title" className="text-[21px] font-semibold leading-tight text-ink">
         {isError ? ERRORS[error].title : 'Allow camera access?'}
       </h2>
-      {isError && <p className="mt-1.5 text-[13px] text-ink-soft">{ERRORS[error].hint}</p>}
+      {isError && <p className="mt-1.5 text-[14px] text-ink-soft">{ERRORS[error].hint}</p>}
       <div className="mt-7 flex flex-col items-center gap-1">
         <button type="button" className="pxbtn min-w-[150px]" onClick={onAllow} disabled={busy} aria-busy={busy} data-autofocus>
           {busy ? '…' : isError ? 'Try again' : 'Allow'}

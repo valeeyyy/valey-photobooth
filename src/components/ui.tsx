@@ -96,7 +96,7 @@ export function Toast({ message }: { message: string | null }) {
         {message && (
           <motion.div
             key={message}
-            className="pxchip gap-2 px-2 text-[13px]"
+            className="pxchip gap-2 px-2 text-[14px]"
             initial={{ opacity: 0, y: 12, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8 }}

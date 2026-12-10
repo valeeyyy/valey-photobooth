@@ -36,11 +36,20 @@ const ROOTS = [48, 48, 48, 48, 53, 48, 50, 43, 48, 48, 48, 48, 53, 48, 43, 48];
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-/** Seconds from song start at which each of the 4 photos is taken. */
-export const SONG_SHOTS = [12, 30, 44, 60].map((b) => b * BEAT);
+/** Seconds from song start at which each of the 8 photos is taken (end of every line). */
+export const SONG_SHOTS = [6, 14, 22, 30, 38, 46, 54, 62].map((b) => b * BEAT);
 export const SONG_LENGTH = 64 * BEAT + 0.4;
 /** The line sung while each pose is held. */
-export const SONG_LINES = ['jingle bells, jingle all the way', 'oh what fun… open sleigh, hey!', 'jingle bells, jingle all the way', 'oh what fun… one-horse open sleigh'];
+export const SONG_LINES = [
+  'jingle bells, jingle bells',
+  'jingle all the way',
+  'oh what fun it is to ride',
+  'in a one-horse open sleigh, hey!',
+  'jingle bells, jingle bells',
+  'jingle all the way',
+  'oh what fun it is to ride',
+  'in a one-horse open sleigh',
+];
 
 export interface SongHandle {
   /** Seconds since the song started (negative before it starts). */

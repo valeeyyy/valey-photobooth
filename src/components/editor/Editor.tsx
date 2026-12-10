@@ -278,7 +278,7 @@ export function Editor({ photos, layout, stamp, onStamp, onStartOver, onPrint, i
               onClick={() => setTab(t.id)}
               data-sfx="select"
               title={t.label}
-              className={`pxchip shrink-0 whitespace-nowrap px-0.5 text-[12px] ${tab === t.id ? 'flex-[2.2]' : 'flex-1'}`}
+              className={`pxchip shrink-0 whitespace-nowrap px-0.5 text-[13px] ${tab === t.id ? 'flex-[2.2]' : 'flex-1'}`}
             >
               <PxIcon name={t.icon} size={14} />
               <span className={tab === t.id ? 'max-[360px]:sr-only' : 'sr-only'}>{t.label}</span>

@@ -13,7 +13,7 @@ export interface LayoutConfig {
   /** 2×2 grid; only used for 4 cuts in landscape. */
   grid: boolean;
   /** Special layouts: a 3 × 3 grid of square photos (heart booth). */
-  shape?: 'grid3';
+  shape?: 'grid3' | 'duo8';
 }
 
 export interface Rect {
@@ -56,7 +56,19 @@ export function computeLayout(config: LayoutConfig): StripLayout {
   let pw: number;
   let ph: number;
 
-  if (config.shape === 'grid3') {
+  if (config.shape === 'duo8') {
+    // two strips side by side, 4 wide photos each (you | your other half)
+    pw = 480;
+    ph = 240;
+    const g = 18;
+    const between = 40;
+    w = PAD * 2 + pw * 2 + between;
+    h = PAD + ph * 4 + g * 3 + BOTTOM;
+    for (let i = 0; i < 8; i++) {
+      const col = Math.floor(i / 4);
+      slots.push({ x: PAD + col * (pw + between), y: PAD + (i % 4) * (ph + g), w: pw, h: ph });
+    }
+  } else if (config.shape === 'grid3') {
     pw = ph = 360;
     const g = 14;
     w = PAD * 2 + pw * 3 + g * 2;
@@ -105,5 +117,5 @@ export function computeLayout(config: LayoutConfig): StripLayout {
 
 export const DEFAULT_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'portrait', grid: false };
 
-export const DUO_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'portrait', grid: false };
+export const DUO_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'portrait', grid: false, shape: 'duo8' };
 export const HEART_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'landscape', grid: false, shape: 'grid3' };

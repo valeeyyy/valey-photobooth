@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useCamera } from '../../hooks/useCamera';
 import { captureFrame, composePair } from '../../lib/capture';
 import type { DateStamp, Format } from '../../lib/compose';
 import { computeLayout, DUO_LAYOUT } from '../../lib/layout';
-import { useRoom, shareLink, type Msg, type RoomStatus } from '../../lib/room';
+import { useRoom, shareLink, type Msg } from '../../lib/room';
 import { playSong, SONG_LENGTH, SONG_LINES, SONG_SHOTS, type SongHandle } from '../../lib/song';
 import { sfx, unlockAudio } from '../../lib/sound';
 import { stampDate } from '../../lib/util';
@@ -17,25 +17,60 @@ import { PxIcon, Toast } from '../ui';
 import { PixelSprite, Snow } from './xmas';
 
 type Phase = 'intro' | 'stage' | 'countdown' | 'shooting' | 'collect' | 'editor';
-const N = SONG_SHOTS.length;
-const HALF_ASPECT = 2 / 3; // each person gets half of a 4:3 photo
-const VEIL: Record<Phase, number> = { intro: 0.2, stage: 0.45, countdown: 0.55, shooting: 0.55, collect: 0.5, editor: 0.6 };
+const N = SONG_SHOTS.length; // 8 poses
+const PER = 4; // per strip
+const VEIL: Record<Phase, number> = { intro: 0.2, stage: 0.3, countdown: 0.35, shooting: 0.35, collect: 0.3, editor: 0.6 };
 
-const STATUS: Record<RoomStatus, string> = {
-  idle: 'not connected',
-  opening: 'opening the booth…',
-  waiting: 'waiting for your other half to open the link',
-  connecting: 'connecting…',
-  connected: 'connected',
-  left: 'they left · they can come back with the same link',
-  nohost: 'waiting for the booth to open…',
-  error: 'couldn’t connect · check your connection',
+/** What the left column says, for every moment of the booth. */
+type View = 'start' | 'join' | 'opening' | 'hosting' | 'left' | 'joining' | 'nohost' | 'together' | 'shooting' | 'collect';
+const VIEWS: Record<View, { title: string[]; sub: string }> = {
+  start: {
+    title: ['8 poses', '1 song', 'together'],
+    sub: 'Open the booth and share the link. Once your other half joins, you’ll both appear in every frame, live, and strike all 8 poses to the same Christmas song.',
+  },
+  join: {
+    title: ['someone', 'saved you', 'a spot'],
+    sub: 'Turn on your camera to step in. You’ll both be in every frame, live, posing to the same song.',
+  },
+  opening: { title: ['opening', 'the booth'], sub: '' },
+  hosting: {
+    title: ['holding', 'their spot'],
+    sub: 'Share this link with your other half and leave this tab open. Their face pops up beside yours the moment they open it.',
+  },
+  left: {
+    title: ['they', 'stepped out'],
+    sub: 'Your other half closed the booth. Leave this tab open and they can hop back in with the same link.',
+  },
+  joining: { title: ['stepping', 'in…'], sub: '' },
+  nohost: {
+    title: ['not here', 'yet'],
+    sub: 'Leave this page open. You’ll be let in as soon as your other half opens their booth again.',
+  },
+  together: {
+    title: ['you two', 'are in'],
+    sub: 'Find your poses together. Whenever you’re ready, either of you can hit start and the song plays for both of you.',
+  },
+  shooting: { title: ['strike', 'a pose'], sub: '' },
+  collect: { title: ['developing', 'your strips'], sub: 'Collecting both sides of every photo…' },
 };
 
 const blank = () => Array<string | null>(N).fill(null);
 
+function useWide() {
+  const q = '(min-width: 1024px)';
+  const [wide, setWide] = useState(() => matchMedia(q).matches);
+  useEffect(() => {
+    const m = matchMedia(q);
+    const f = () => setWide(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return wide;
+}
+
 export function LiveDuo({ setVeil, setHome }: TabProps) {
   const camera = useCamera();
+  const wide = useWide();
   const [phase, setPhase] = useState<Phase>('intro');
   const [remotePhase, setRemotePhase] = useState<string>('');
   const [count, setCount] = useState<number | null>(null);
@@ -46,7 +81,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const [theirs, setTheirs] = useState(blank);
   const [photos, setPhotos] = useState<string[]>([]);
   const [printOut, setPrintOut] = useState<{ strip: string; final: Blob; format: Format } | null>(null);
-  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'pixel' }));
+  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'rounded' }));
   const [toast, setToast] = useState<string | null>(null);
   const [gate, setGate] = useState(false);
 
@@ -60,7 +95,6 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   theirsRef.current = theirs;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-
   const begin = useRef<() => void>(() => undefined);
 
   const onMessage = useCallback((m: Msg) => {
@@ -88,9 +122,9 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     },
   });
   const me = room.role === 'host' ? 'l' : 'r';
+  const guest = room.role === 'guest';
   const connected = room.status === 'connected';
 
-  // tell the other side where we are
   useEffect(() => {
     room.send({ t: 'phase', p: phase });
     setVeil(VEIL[phase]);
@@ -115,12 +149,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     setHome(phase === 'intro' ? undefined : () => leaveRef.current());
   }, [phase, setHome]);
 
-  useEffect(
-    () => () => {
-      song.current?.stop();
-    },
-    [],
-  );
+  useEffect(() => () => song.current?.stop(), []);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2400);
@@ -138,7 +167,6 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     setGate(false);
     setPhase('stage');
   };
-  // open the room once the stream exists (and swap it in after a restart)
   useEffect(() => {
     if (!camera.stream) return;
     if (room.status === 'idle' || room.status === 'error') void room.open(camera.stream);
@@ -179,12 +207,13 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     return () => clearTimeout(t);
   }, [phase, count]);
 
+  // Photos are saved the right way round (not mirrored); each person is one square half.
   const shoot = useCallback(
     (i: number) => {
       const v = myVideo.current;
-      const url = v ? captureFrame(v, HALF_ASPECT, true, 900, 0.85) : null;
+      const url = v ? captureFrame(v, 1, false, 900, 0.85) : null;
       const tv = theirVideo.current;
-      backup.current[i] = tv && tv.videoWidth ? captureFrame(tv, HALF_ASPECT, true, 900, 0.85) : null;
+      backup.current[i] = tv && tv.videoWidth ? captureFrame(tv, 1, false, 900, 0.85) : null;
       setFlash((k) => k + 1);
       sfx.shutter();
       if (!url) return;
@@ -224,12 +253,11 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     return () => cancelAnimationFrame(raf);
   }, [phase, shoot]);
 
-  // wait for their photos (or use what we saw of them live)
   const finish = useCallback(async () => {
     const their = theirsRef.current.map((p, i) => p ?? backup.current[i]);
     const my = mineRef.current;
     const pairs = await Promise.all(
-      my.map((m, i) => (me === 'l' ? composePair(m, their[i], 1200, 900) : composePair(their[i], m, 1200, 900))),
+      my.map((m, i) => (me === 'l' ? composePair(m, their[i], 1200, 600) : composePair(their[i], m, 1200, 600))),
     );
     camera.stop();
     setPhotos(pairs);
@@ -240,8 +268,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
 
   useEffect(() => {
     if (phase !== 'collect') return;
-    const have = theirs.filter(Boolean).length === N || !connected;
-    if (have) {
+    if (theirs.filter(Boolean).length === N || !connected) {
       void finish();
       return;
     }
@@ -268,26 +295,8 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   };
 
   const layout = useMemo(() => computeLayout(DUO_LAYOUT), []);
-  const shooting = phase === 'countdown' || phase === 'shooting' || phase === 'collect';
+  const shooting = phase === 'countdown' || phase === 'shooting';
   const canStart = phase === 'stage' && connected && !!room.remote && remotePhase === 'stage';
-  const guest = room.role === 'guest';
-
-  const halves = (side: 'l' | 'r') => {
-    const isMe = side === me;
-    const stream = isMe ? camera.stream : room.remote;
-    return (
-      <div className={`relative h-full overflow-hidden ${side === 'l' ? 'bg-blush-deep' : 'bg-blush'}`}>
-        {stream ? (
-          <LiveVideo ref={isMe ? myVideo : theirVideo} stream={stream} label={isMe ? 'Your camera' : 'Your other half'} />
-        ) : (
-          <div className="absolute inset-0 grid place-items-center p-3 text-center text-[13px] text-ink-soft">
-            {isMe ? 'you' : guest || connected ? 'connecting…' : 'waiting for them…'}
-          </div>
-        )}
-        <span className="absolute bottom-2 left-2 bg-paper/85 px-1.5 text-[11px] uppercase tracking-wider text-ink">{isMe ? 'you' : 'them'}</span>
-      </div>
-    );
-  };
 
   if (phase === 'editor') {
     return (
@@ -300,7 +309,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           onStartOver={() => void backToStage()}
           onPrint={setPrintOut}
           initialFrame="xmas-gingham"
-          initialBackground="snowflakes"
+          initialBackground="scene-christmas"
         />
         <AnimatePresence>
           {printOut && (
@@ -320,132 +329,179 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     );
   }
 
-  const frameW = 'min(calc(100vw - 84px), 720px, calc((100dvh - 330px) * 1.3333))';
+  // ---- which words to show ----
+  let view: View;
+  if (phase === 'intro') view = guest ? 'join' : 'start';
+  else if (shooting) view = 'shooting';
+  else if (phase === 'collect') view = 'collect';
+  else if (connected && room.remote) view = 'together';
+  else if (room.status === 'opening') view = 'opening';
+  else if (guest) view = room.status === 'nohost' ? 'nohost' : 'joining';
+  else view = room.status === 'left' ? 'left' : 'hosting';
+  const copyText = VIEWS[view];
+  const sub =
+    view === 'shooting'
+      ? phase === 'countdown'
+        ? 'Get ready… the song starts after the countdown.'
+        : `♪ ${SONG_LINES[shotIndex]}`
+      : copyText.sub;
+
+  const statusText: Record<string, string> = {
+    idle: guest ? 'not connected yet' : 'not connected',
+    opening: 'opening the booth…',
+    waiting: 'waiting for your other half to open the link',
+    connecting: 'connecting…',
+    connected: 'connected',
+    left: 'they left · same link still works',
+    nohost: 'waiting for the booth to open…',
+    error: 'couldn’t connect · check your connection',
+  };
+
+  // the slot holding the live cameras
+  const liveSlot = phase === 'stage' || shooting ? (shooting ? shotIndex : 0) : null;
+  const pair = (i: number): [string | null, string | null] => (me === 'l' ? [mine[i], theirs[i]] : [theirs[i], mine[i]]);
+
+  const liveFrame = (
+    <LiveFrame
+      me={me}
+      myStream={camera.stream}
+      theirStream={room.remote}
+      myRef={myVideo}
+      theirRef={theirVideo}
+      waiting={guest ? 'connecting…' : 'waiting for them…'}
+      count={phase === 'countdown' ? count : null}
+      flash={flash}
+      big={!wide}
+    />
+  );
 
   return (
-    <section className="relative flex flex-1 flex-col items-center justify-center gap-5 px-4 pb-8 pt-2" aria-label="Live Christmas duo booth">
-      <Snow />
+    <section className="relative flex flex-1 flex-col px-4 pb-8 pt-2 sm:px-8" aria-label="Live Christmas duo booth">
+      <Snow density={50} />
 
-      {phase === 'intro' ? (
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+        {/* left: the words */}
         <motion.div
-          className="pxpanel px-shadow relative z-10 flex max-w-[460px] flex-col items-center gap-4 text-center"
-          initial={{ opacity: 0, y: 16 }}
+          className="w-full max-w-[440px] rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:p-8"
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <div className="flex items-end gap-3">
-            <PixelSprite name="cane" size={4} />
-            <PixelSprite name="tree" size={6} />
-            <PixelSprite name="gift" size={4} />
+          <p className="text-[14px] font-bold lowercase tracking-wide text-ink-soft">xmas duo</p>
+          <div className="mt-3">
+            <PixelSprite name="tree" size={4} />
           </div>
-          <h1 className="text-[30px] font-semibold uppercase leading-[1.05] text-ink">
-            {guest ? (
-              <>
-                your other half
-                <br />
-                is here
-              </>
-            ) : (
-              <>
-                4 poses · 1 song
-                <br />
-                together
-              </>
-            )}
-          </h1>
-          <p className="max-w-[340px] text-[14px] leading-snug text-ink-soft">
-            {guest
-              ? 'Turn on your camera to join them. You’ll both be in every photo, live, to Jingle Bells.'
-              : 'Start the booth and send the link. When your other half opens it, you both show up in every photo, live, and pose to Jingle Bells at the same time.'}
-          </p>
-          <button type="button" className="pxbtn pxbtn-lg" onClick={() => void enter()} data-sfx="none">
-            <PxIcon name="camera" size={18} /> {guest ? 'Join' : 'Start the booth'}
-          </button>
-          <StatusDot on={false}>{guest ? 'not connected yet' : 'not connected'}</StatusDot>
-        </motion.div>
-      ) : (
-        <>
-          <div className="relative z-10 text-center">
-            <h1 className="flex items-center justify-center gap-2 text-[22px] font-semibold uppercase text-ink">
-              <PixelSprite name="flake" size={3} />
-              {shooting ? `pose ${shotIndex + 1} of ${N}` : connected && room.remote ? 'you’re both here' : guest ? 'joining…' : 'waiting for them'}
-              <PixelSprite name="flake" size={3} />
-            </h1>
-            <p className="mt-1 min-h-[20px] text-[14px] text-ink-soft" aria-live="polite">
-              {phase === 'shooting'
-                ? `♪ ${SONG_LINES[shotIndex]}`
-                : phase === 'collect'
-                  ? 'printing your photos…'
-                  : phase === 'countdown'
-                    ? 'get ready!'
-                    : canStart
-                      ? 'Line up your poses. Either of you can press start.'
-                      : connected && remotePhase && remotePhase !== 'stage'
-                        ? 'your other half is still busy…'
-                        : guest
-                          ? ''
-                          : 'Send the link to your other half and keep this page open.'}
+          <AnimatePresence mode="wait">
+            <motion.h1
+              key={view}
+              className="mt-3 font-display text-[40px] font-bold uppercase leading-[0.95] text-ink sm:text-[52px]"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.25 }}
+            >
+              {copyText.title.map((l) => (
+                <span key={l} className="block">
+                  {l}
+                </span>
+              ))}
+            </motion.h1>
+          </AnimatePresence>
+          {sub && (
+            <p className="mt-4 text-[16px] leading-relaxed text-ink-soft" aria-live="polite">
+              {sub}
             </p>
-          </div>
-
-          <motion.div className="pxpanel px-shadow relative z-10" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
-            <div className="relative grid grid-cols-2 overflow-hidden" style={{ width: frameW, aspectRatio: '4 / 3' }}>
-              {halves('l')}
-              {halves('r')}
-              <span className="pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-paper/70" aria-hidden="true" />
-              <CountdownSprite n={phase === 'countdown' ? count : null} id="duo" />
-              <ShotFlash k={flash} />
-            </div>
-            {/* time until the next photo */}
-            {shooting && (
-              <div className="mt-2 flex gap-1" aria-hidden="true">
+          )}
+          {shooting && (
+            <div className="mt-4" aria-hidden="true">
+              <p className="mb-1.5 text-[13px] font-bold uppercase tracking-wider text-rose-dark">
+                pose {shotIndex + 1} of {N}
+              </p>
+              <div className="flex gap-1">
                 {Array.from({ length: N }, (_, i) => (
-                  <i key={i} className="relative h-2 flex-1 bg-blush">
+                  <i key={i} className="relative h-2 flex-1 overflow-hidden rounded-full bg-blush">
                     <b
                       className="absolute inset-y-0 left-0 bg-berry"
-                      style={{ width: `${(i < shotIndex || (phase === 'collect') ? 1 : i === shotIndex && phase === 'shooting' ? progress : 0) * 100}%` }}
+                      style={{ width: `${(i < shotIndex ? 1 : i === shotIndex && phase === 'shooting' ? progress : 0) * 100}%` }}
                     />
                   </i>
                 ))}
               </div>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-col items-start gap-3">
+            {(view === 'start' || view === 'join') && (
+              <button type="button" className="pxbtn pxbtn-lg" onClick={() => void enter()} data-sfx="none">
+                <PxIcon name="camera" size={18} /> {view === 'join' ? 'Join' : 'Open the booth'}
+              </button>
             )}
-          </motion.div>
-
-          {/* the four photos as they're taken */}
-          {shooting && (
-            <div className="relative z-10 flex gap-2" aria-label="Photos taken">
-              {mine.map((m, i) => {
-                const t = theirs[i];
-                const l = me === 'l' ? m : t;
-                const r = me === 'l' ? t : m;
-                return (
-                  <div key={i} className="grid h-12 w-16 grid-cols-2 overflow-hidden bg-blush" style={{ boxShadow: '0 0 0 2px #fff, 0 0 0 4px #9A3E67' }}>
-                    {[l, r].map((src, k) => (src ? <img key={k} src={src} alt="" className="h-full w-full object-cover" /> : <span key={k} />))}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {!shooting && (
-            <div className="relative z-10 flex flex-col items-center gap-3">
-              {room.role === 'host' && room.link && !connected && (
-                <div className="flex max-w-[92vw] items-center gap-2">
-                  <span className="pxinput max-w-[min(70vw,420px)] truncate text-[12px]">{room.link}</span>
-                  <button type="button" className="pxbtn pxbtn-sm" onClick={() => void copy()}>
-                    <PxIcon name="share" size={13} /> Send link
-                  </button>
-                </div>
-              )}
-              {(connected || guest) && (
-                <button type="button" className="pxbtn" onClick={startTogether} disabled={!canStart} data-sfx="none">
-                  <PxIcon name="camera" size={16} /> Start
+            {(view === 'hosting' || view === 'left') && room.link && (
+              <>
+                <button type="button" className="pxbtn pxbtn-lg" onClick={() => void copy()}>
+                  <PxIcon name="share" size={18} /> Share the link
                 </button>
-              )}
-              <StatusDot on={connected}>{STATUS[room.status]}</StatusDot>
-            </div>
-          )}
-        </>
-      )}
+                <p className="break-all text-[14px] text-ink-soft">{room.link}</p>
+              </>
+            )}
+            {view === 'together' && (
+              <button type="button" className="pxbtn pxbtn-lg" onClick={startTogether} disabled={!canStart} data-sfx="none">
+                <PxIcon name="camera" size={18} /> Start
+              </button>
+            )}
+            {view === 'together' && !canStart && <p className="text-[14px] text-ink-soft">your other half is still getting ready…</p>}
+            {!shooting && phase !== 'collect' && <StatusDot on={connected}>{statusText[room.status]}</StatusDot>}
+          </div>
+        </motion.div>
+
+        {/* right: the two strips */}
+        <div className="flex w-full flex-col items-center gap-4 lg:w-auto">
+          {!wide && liveSlot !== null && <div className="w-full max-w-[560px]">{liveFrame}</div>}
+          <div className="flex items-start justify-center gap-4 sm:gap-6">
+            {[0, 1].map((s) => (
+              <motion.div
+                key={s}
+                className="flex flex-col gap-2.5 rounded-md bg-champagne p-2.5 sm:gap-3 sm:p-3.5"
+                style={{
+                  width: wide ? 'min(360px, calc((100dvh - 170px) / 2.15))' : 'min(44vw, 240px)',
+                  boxShadow: '0 0 0 3px #9A3E67, 8px 10px 0 rgba(107,39,71,.18)',
+                  rotate: s ? 1 : -1,
+                }}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 + s * 0.08 }}
+              >
+                {Array.from({ length: PER }, (_, k) => {
+                  const i = s * PER + k;
+                  if (wide && liveSlot === i) return <div key={i}>{liveFrame}</div>;
+                  const [l, r] = pair(i);
+                  const isIntroSlot = phase === 'intro' && i === 0;
+                  return (
+                    <div
+                      key={i}
+                      className={`relative grid aspect-[2/1] grid-cols-2 overflow-hidden bg-[#5B2440] ${liveSlot === i ? 'outline outline-[3px] outline-offset-2 outline-berry' : ''}`}
+                    >
+                      {[l, r].map((src, h) =>
+                        src ? (
+                          <motion.img key={h} src={src} alt="" className="h-full w-full object-cover" initial={{ opacity: 0, filter: 'brightness(2)' }} animate={{ opacity: 1, filter: 'brightness(1)' }} transition={{ duration: 0.6 }} />
+                        ) : (
+                          <span key={h} className="relative block">
+                            {isIntroSlot && (
+                              <span className="absolute inset-2 flex items-end justify-center rounded-sm border border-dashed border-paper/40 pb-2 text-[12px] text-paper/80 sm:text-[13px]">
+                                {(h === 0) === (me === 'l') ? 'you' : guest ? 'them' : 'your other half'}
+                              </span>
+                            )}
+                          </span>
+                        ),
+                      )}
+                      <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-paper/25" aria-hidden="true" />
+                    </div>
+                  );
+                })}
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <PermissionGate
         open={gate}
@@ -456,5 +512,61 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
       />
       <Toast message={toast} />
     </section>
+  );
+}
+
+/** The live pair: host on the left, guest on the right, the same on both screens. */
+function LiveFrame({
+  me,
+  myStream,
+  theirStream,
+  myRef,
+  theirRef,
+  waiting,
+  count,
+  flash,
+  big,
+}: {
+  me: 'l' | 'r';
+  myStream: MediaStream | null;
+  theirStream: MediaStream | null;
+  myRef: RefObject<HTMLVideoElement>;
+  theirRef: RefObject<HTMLVideoElement>;
+  waiting: string;
+  count: number | null;
+  flash: number;
+  big: boolean;
+}) {
+  const half = (side: 'l' | 'r') => {
+    const isMe = side === me;
+    const stream = isMe ? myStream : theirStream;
+    return (
+      <div className="relative overflow-hidden bg-[#5B2440]">
+        {stream ? (
+          <LiveVideo ref={isMe ? myRef : theirRef} stream={stream} label={isMe ? 'Your camera' : 'Your other half'} />
+        ) : (
+          <span className="absolute inset-2 flex items-end justify-center rounded-sm border border-dashed border-paper/40 pb-2 text-[13px] text-paper/80">
+            {isMe ? 'you' : waiting}
+          </span>
+        )}
+        {stream && (
+          <span className="absolute left-1.5 top-1.5 rounded bg-paper/85 px-1.5 text-[11px] font-bold uppercase tracking-wider text-ink">
+            {isMe ? 'you' : 'them'}
+          </span>
+        )}
+      </div>
+    );
+  };
+  return (
+    <div
+      className={`relative grid aspect-[2/1] grid-cols-2 overflow-hidden ${big ? 'rounded-md' : ''}`}
+      style={{ boxShadow: big ? '0 0 0 3px #9A3E67, 8px 10px 0 rgba(107,39,71,.18)' : '0 0 0 3px #AE466B' }}
+    >
+      {half('l')}
+      {half('r')}
+      <span className="pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-paper/60" aria-hidden="true" />
+      <CountdownSprite n={count} id="duo" />
+      <ShotFlash k={flash} />
+    </div>
   );
 }

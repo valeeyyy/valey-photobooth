@@ -15,8 +15,8 @@ export default {
         line: '#F3C2D6',
       },
       fontFamily: {
-        pixel: ['"Pixelify Sans"', 'ui-monospace', 'monospace'],
-        sans: ['"Pixelify Sans"', 'ui-monospace', 'monospace'],
+        display: ['Fredoka', 'Nunito', 'ui-rounded', 'system-ui', 'sans-serif'],
+        sans: ['Nunito', 'ui-rounded', 'system-ui', 'sans-serif'],
       },
     },
   },

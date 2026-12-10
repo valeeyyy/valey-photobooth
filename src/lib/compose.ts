@@ -42,9 +42,10 @@ export function getPlacement(format: Format, layout: StripLayout): Placement {
   return { w, h, x: (w - layout.w * scale) / 2, y: (h - layout.h * scale) / 2, scale };
 }
 
-export type StampFont = 'pixel' | 'serif' | 'mono' | 'typewriter' | 'script';
+export type StampFont = 'rounded' | 'pixel' | 'serif' | 'mono' | 'typewriter' | 'script';
 
 export const STAMP_FONTS: Record<StampFont, { label: string; css: string; size: number; spacing: number }> = {
+  rounded: { label: 'Round', css: '600 {s}px Fredoka, Nunito, sans-serif', size: 26, spacing: 2 },
   pixel: { label: 'Pixel', css: '600 {s}px "Pixelify Sans", ui-monospace, monospace', size: 26, spacing: 3 },
   serif: { label: 'Serif', css: 'italic 400 {s}px "Cormorant Garamond", Georgia, serif', size: 30, spacing: 2 },
   mono: { label: 'Mono', css: '400 {s}px "DM Mono", ui-monospace, monospace', size: 20, spacing: 4 },
