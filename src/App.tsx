@@ -1,35 +1,18 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Booth } from './components/Booth';
-import { Editor } from './components/editor/Editor';
+import { useCallback, useEffect, useState } from 'react';
+import { ClassicBooth } from './components/ClassicBooth';
 import { Header } from './components/Header';
-import { Landing } from './components/Landing';
-import { PermissionGate } from './components/PermissionGate';
-import { Printing } from './components/Printing';
-import { Setup } from './components/Setup';
-import { useCamera } from './hooks/useCamera';
-import type { DateStamp } from './lib/compose';
-import { computeLayout, DEFAULT_LAYOUT, type LayoutConfig } from './lib/layout';
+import { HeartBooth } from './components/heart/HeartBooth';
+import { LiveDuo } from './components/live/LiveDuo';
+import { tabFromUrl, type TabId } from './components/tabs';
 import { preloadUi } from './lib/assets';
-import { installButtonSounds, setMuted as setSfxMuted, unlockAudio } from './lib/sound';
-import { stampDate } from './lib/util';
-
-type Screen = 'landing' | 'setup' | 'booth' | 'printing' | 'editor';
-
-/** How much the pink veil softens the street scene on each screen. */
-const VEIL: Record<Screen, number> = { landing: 0, setup: 0.25, booth: 0.55, printing: 0.15, editor: 0.6 };
+import { installButtonSounds, setMuted as setSfxMuted } from './lib/sound';
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('landing');
-  const [gateOpen, setGateOpen] = useState(false);
-  const [config, setConfig] = useState<LayoutConfig>(DEFAULT_LAYOUT);
-  const layout = useMemo(() => computeLayout(config), [config]);
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'pixel' }));
+  const [tab, setTab] = useState<TabId>(tabFromUrl);
   const [muted, setMuted] = useState(false);
-  const camera = useCamera();
-  // Set once the user has said yes in our own camera dialog this visit.
-  const consented = useRef(false);
+  const [veil, setVeil] = useState(0);
+  const [home, setHomeState] = useState<(() => void) | undefined>(undefined);
 
   useEffect(() => {
     void preloadUi();
@@ -37,102 +20,40 @@ export default function App() {
   }, []);
   useEffect(() => setSfxMuted(muted), [muted]);
 
-  const enterBooth = useCallback(async () => {
-    const ok = await camera.start();
-    if (ok) {
-      setGateOpen(false);
-      setScreen('booth');
-    } else {
-      setGateOpen(true); // shows the short error state + "Try again"
-    }
-  }, [camera]);
+  // functions in state must be wrapped
+  const setHome = useCallback((fn: (() => void) | undefined) => setHomeState(() => fn), []);
 
-  const requestCamera = useCallback(() => {
-    unlockAudio();
-    if (consented.current) void enterBooth();
-    else setGateOpen(true);
-  }, [enterBooth]);
+  const switchTab = (t: TabId) => {
+    if (t === tab) return;
+    history.replaceState(null, '', t === 'classic' ? location.pathname : `?tab=${t}`);
+    setHome(undefined);
+    setTab(t);
+  };
 
-  const handleAllow = useCallback(() => {
-    unlockAudio();
-    consented.current = true;
-    void enterBooth();
-  }, [enterBooth]);
-
-  const closeGate = useCallback(() => {
-    setGateOpen(false);
-    camera.stop();
-  }, [camera]);
-
-  const goHome = useCallback(() => {
-    camera.stop();
-    setGateOpen(false);
-    setPhotos([]);
-    setScreen('landing');
-  }, [camera]);
-
-  // Never run the booth without a live stream.
-  useEffect(() => {
-    if (screen === 'booth' && camera.status === 'error') {
-      setScreen('setup');
-      setGateOpen(true);
-    }
-  }, [screen, camera.status]);
-
-  const handleShotsDone = useCallback(
-    (shots: string[]) => {
-      camera.stop(); // camera off as soon as the session is over
-      setPhotos(shots);
-      setScreen('printing');
-    },
-    [camera],
-  );
-
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [screen]);
+  const props = { setVeil, setHome };
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col overflow-x-hidden">
       <div className="scene" aria-hidden="true" />
-      <div className="scene-veil" style={{ opacity: VEIL[screen] }} aria-hidden="true" />
-      <Header muted={muted} onToggleMute={() => setMuted((m) => !m)} onHome={screen === 'landing' ? undefined : goHome} />
+      <div className="scene-veil" style={{ opacity: veil }} aria-hidden="true" />
+      <Header muted={muted} onToggleMute={() => setMuted((m) => !m)} onHome={home} tab={tab} onTab={switchTab} />
 
       <main className="relative z-10 flex flex-1 flex-col">
         <AnimatePresence mode="wait">
           <motion.div
-            key={screen}
+            key={tab}
             className="flex flex-1 flex-col"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
+            transition={{ duration: 0.25 }}
           >
-            {screen === 'landing' && <Landing onStart={() => setScreen('setup')} />}
-            {screen === 'setup' && <Setup value={config} onChange={setConfig} onContinue={requestCamera} />}
-            {screen === 'booth' && camera.stream && (
-              <Booth stream={camera.stream} layout={layout} onComplete={handleShotsDone} />
-            )}
-            {screen === 'printing' && (
-              <Printing
-                photos={photos}
-                layout={layout}
-                stamp={stamp}
-                onRetake={() => {
-                  setPhotos([]);
-                  setScreen('setup');
-                }}
-                onEdit={() => setScreen('editor')}
-              />
-            )}
-            {screen === 'editor' && (
-              <Editor photos={photos} layout={layout} stamp={stamp} onStamp={setStamp} onStartOver={goHome} />
-            )}
+            {tab === 'classic' && <ClassicBooth {...props} />}
+            {tab === 'live' && <LiveDuo {...props} />}
+            {tab === 'heart' && <HeartBooth {...props} />}
           </motion.div>
         </AnimatePresence>
       </main>
-
-      <PermissionGate open={gateOpen} status={camera.status} error={camera.error} onAllow={handleAllow} onClose={closeGate} />
     </div>
   );
 }

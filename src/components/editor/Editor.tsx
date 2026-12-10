@@ -29,19 +29,23 @@ interface Props {
   stamp: DateStamp;
   onStamp: (s: DateStamp) => void;
   onStartOver: () => void;
+  /** When set, the main button prints the strip out of the machine instead of downloading. */
+  onPrint?: (out: { strip: string; final: Blob; format: Format }) => void;
+  initialFrame?: PaperId;
+  initialBackground?: PaperId;
 }
 
 let stickerSeq = 0;
 
-export function Editor({ photos, layout, stamp, onStamp, onStartOver }: Props) {
+export function Editor({ photos, layout, stamp, onStamp, onStartOver, onPrint, initialFrame, initialBackground }: Props) {
   const [tab, setTab] = useState<Tab>('frame');
   const [format, setFormat] = useState<Format>('portrait');
   const [filterId, setFilterId] = useState<FilterId>('original');
   const [intensity, setIntensity] = useState(100);
   const deferredIntensity = useDeferredValue(intensity);
-  const [frame, setFrame] = useState<PaperId>('white');
+  const [frame, setFrame] = useState<PaperId>(initialFrame ?? 'white');
   const [corner, setCorner] = useState(0);
-  const [bg, setBg] = useState<Bg>({ kind: 'paper', id: 'pixel-gingham' });
+  const [bg, setBg] = useState<Bg>({ kind: 'paper', id: initialBackground ?? 'pixel-gingham' });
   const [assetsReady, setAssetsReady] = useState(false);
   const [custom, setCustom] = useState<{ url: string; img: HTMLImageElement } | null>(null);
   const [stickers, setStickers] = useState<Sticker[]>([]);
@@ -49,7 +53,7 @@ export function Editor({ photos, layout, stamp, onStamp, onStartOver }: Props) {
   const [images, setImages] = useState<HTMLImageElement[] | null>(null);
   const [stickerImages, setStickerImages] = useState<Record<StickerKind, HTMLImageElement> | null>(null);
   const [fontsVersion, setFontsVersion] = useState(0);
-  const [busy, setBusy] = useState<null | 'download' | 'share'>(null);
+  const [busy, setBusy] = useState<null | 'download' | 'share' | 'print'>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [canShare] = useState(canShareFiles);
@@ -198,6 +202,20 @@ export function Editor({ photos, layout, stamp, onStamp, onStartOver }: Props) {
     }
   };
 
+  const doPrint = async () => {
+    if (!ready || busy || !onPrint) return;
+    setBusy('print');
+    try {
+      const [strip, final] = await Promise.all([renderPng('strip', renderOpts), renderPng(format, renderOpts)]);
+      onPrint({ strip: URL.createObjectURL(strip), final, format });
+    } catch {
+      setToast('Printing failed, try again');
+      sfx.error();
+    } finally {
+      setBusy(null);
+    }
+  };
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2600);
@@ -325,7 +343,19 @@ export function Editor({ photos, layout, stamp, onStamp, onStartOver }: Props) {
           >
             <PxIcon name="retake" size={24} />
           </button>
-          <button
+          {onPrint && (
+            <button
+              type="button"
+              className="pxbtn pxbtn-berry pxbtn-sm flex-1"
+              onClick={doPrint}
+              disabled={!ready || !!busy}
+              aria-busy={busy === 'print'}
+              data-sfx="none"
+            >
+              <PxIcon name="sparkle" size={14} /> {busy === 'print' ? '…' : 'Print'}
+            </button>
+          )}
+          {!onPrint && <button
             type="button"
             className="pxbtn pxbtn-berry pxbtn-sm flex-1"
             onClick={() => doExport('download')}
@@ -334,8 +364,8 @@ export function Editor({ photos, layout, stamp, onStamp, onStartOver }: Props) {
             data-sfx="none"
           >
             <PxIcon name="download" size={14} /> {busy === 'download' ? '…' : 'Download'}
-          </button>
-          {canShare && (
+          </button>}
+          {canShare && !onPrint && (
             <button
               type="button"
               className="pxicon shrink-0"

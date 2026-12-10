@@ -12,6 +12,8 @@ export interface LayoutConfig {
   orientation: Orientation;
   /** 2×2 grid; only used for 4 cuts in landscape. */
   grid: boolean;
+  /** Special layouts: a 3 × 3 grid of square photos (heart booth). */
+  shape?: 'grid3';
 }
 
 export interface Rect {
@@ -54,7 +56,15 @@ export function computeLayout(config: LayoutConfig): StripLayout {
   let pw: number;
   let ph: number;
 
-  if (isGrid(config)) {
+  if (config.shape === 'grid3') {
+    pw = ph = 360;
+    const g = 14;
+    w = PAD * 2 + pw * 3 + g * 2;
+    h = PAD + ph * 3 + g * 2 + BOTTOM;
+    for (let i = 0; i < 9; i++) {
+      slots.push({ x: PAD + (i % 3) * (pw + g), y: PAD + Math.floor(i / 3) * (ph + g), w: pw, h: ph });
+    }
+  } else if (isGrid(config)) {
     // 2 × 2 of square photos
     pw = ph = 400;
     w = PAD * 2 + pw * 2 + GAP;
@@ -94,3 +104,6 @@ export function computeLayout(config: LayoutConfig): StripLayout {
 }
 
 export const DEFAULT_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'portrait', grid: false };
+
+export const DUO_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'portrait', grid: false };
+export const HEART_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'landscape', grid: false, shape: 'grid3' };

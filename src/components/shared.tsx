@@ -1,0 +1,89 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { forwardRef, useEffect } from 'react';
+import { ASSETS } from '../lib/assets';
+
+/** A muted, inline <video> showing a MediaStream (mirrored like a selfie by default). */
+export const LiveVideo = forwardRef<HTMLVideoElement, { stream: MediaStream | null; mirror?: boolean; className?: string; label?: string }>(
+  function LiveVideo({ stream, mirror = true, className = '', label }, ref) {
+    useEffect(() => {
+      const v = ref && typeof ref === 'object' ? ref.current : null;
+      if (!v) return;
+      if (v.srcObject !== stream) v.srcObject = stream;
+      if (stream) v.play().catch(() => undefined);
+    }, [stream, ref]);
+    return (
+      <video
+        ref={ref}
+        className={`absolute inset-0 h-full w-full object-cover ${mirror ? '-scale-x-100' : ''} ${className}`}
+        playsInline
+        muted
+        autoPlay
+        aria-label={label}
+      />
+    );
+  },
+);
+
+/** Pixel countdown number popping in the middle of its parent. */
+export function CountdownSprite({ n, id }: { n: number | null; id: string }) {
+  const reduced = useReducedMotion();
+  return (
+    <AnimatePresence>
+      {n !== null && n > 0 && (
+        <motion.div
+          key={`${id}-${n}`}
+          className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
+          initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: -8 }}
+          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+          exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.25 }}
+          transition={reduced ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 16 }}
+        >
+          <img src={ASSETS.countdown[n]} alt="" className="px w-[min(26%,140px)] drop-shadow-[4px_4px_0_rgba(107,39,71,.35)]" draggable={false} />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** Pixel flash burst inside the frame plus a soft white page flash. */
+export function ShotFlash({ k }: { k: number }) {
+  const reduced = useReducedMotion();
+  if (!k) return null;
+  return (
+    <>
+      {!reduced && (
+        <motion.div key={`fx-${k}`} className="pointer-events-none absolute inset-0 z-20" aria-hidden="true" animate={{ opacity: [1, 1, 0] }} transition={{ duration: 0.8, times: [0, 0.8, 1] }}>
+          {ASSETS.flash.map((src, i) => (
+            <motion.img
+              key={src}
+              src={src}
+              alt=""
+              className="px absolute left-1/2 top-1/2 w-[55%]"
+              style={{ x: '-50%', y: '-50%' }}
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{ opacity: [0, 1, 0], scale: [0.5 + i * 0.2, 0.8 + i * 0.25, 1 + i * 0.25] }}
+              transition={{ duration: 0.32, delay: i * 0.09, ease: 'easeOut' }}
+            />
+          ))}
+        </motion.div>
+      )}
+      <motion.div
+        key={`wf-${k}`}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[70] bg-white"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: reduced ? [0, 0.4, 0] : [0, 0.85, 0] }}
+        transition={{ duration: 0.5, times: [0, 0.25, 1], ease: 'easeOut' }}
+      />
+    </>
+  );
+}
+
+export function StatusDot({ on, children }: { on: boolean; children: React.ReactNode }) {
+  return (
+    <p className="flex items-center justify-center gap-2 text-[13px] text-ink-soft" aria-live="polite">
+      <span className={`inline-block h-2.5 w-2.5 ${on ? 'bg-[#4FAE6E]' : 'bg-ink-mute'} ${on ? '' : 'animate-pulse'}`} style={{ boxShadow: '0 0 0 2px #fff' }} />
+      {children}
+    </p>
+  );
+}

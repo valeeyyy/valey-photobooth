@@ -35,6 +35,12 @@ function audio(): { a: AudioContext; out: AudioNode } | null {
   return { a: ctx, out: master! };
 }
 
+/** The shared context and master bus (for the song). */
+export function audioBus(): { a: AudioContext; out: AudioNode } | null {
+  return audio();
+}
+export const isMuted = () => muted;
+
 /** Call from a click handler so mobile browsers allow audio later. */
 export function unlockAudio(): void {
   audio();
@@ -138,6 +144,21 @@ export const sfx = {
   print() {
     for (let i = 0; i < 8; i++) noise(i * 0.09, 0.035, 900 + (i % 2) * 300, 0.06);
     play([{ f: 196, to: 262, d: 0.8, v: 0.025, type: 'triangle' }]);
+  },
+  /** A soft printer whir with tiny steps, for `d` seconds. */
+  whir(d: number) {
+    const steps = Math.max(1, Math.round(d / 0.11));
+    for (let i = 0; i < steps; i++) noise(i * 0.11, 0.06, 620 + (i % 3) * 90, 0.05);
+    play([{ f: 147, to: 175, d, v: 0.018, type: 'triangle' }]);
+  },
+  /** Paper landing on the table. */
+  land() {
+    noise(0, 0.05, 700, 0.14);
+    play([{ f: 330, to: 220, d: 0.08, v: 0.03, type: 'triangle' }]);
+  },
+  /** Little "someone joined" bell. */
+  joined() {
+    [784, 1047, 1319].forEach((f, i) => play([{ f, at: i * 0.09, d: 0.3, v: 0.035, type: 'triangle' }]));
   },
   /** Gentle downward swoosh as the strip drops. */
   drop() {

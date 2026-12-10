@@ -2,11 +2,17 @@
 
 A cute pixel-art photobooth that runs entirely in the browser. Walk up to the pink booth on a pixel street, pick how many cuts you want and the orientation, take your photos, watch the strip drop from a heart rod, then decorate it with frames, filters, backgrounds, a date stamp and pixel stickers. Download it as a transparent strip, a 4:5 portrait or a 9:16 story.
 
-**Your photos never leave your device.** There is no backend. Photos live in memory only and are never uploaded.
+The site has three booths, one per tab:
+
+- **Classic:** the solo photobooth described below.
+- **Xmas duo:** a live Christmas booth for two people in different places. Share a link, see each other side by side, and take 4 poses together to an 8-bit Jingle Bells. Then edit the strip and watch it print out of the machine.
+- **Heart:** a 3×3 friend booth. Each square is split: you are pink (left), your friend is yellow (right). Pose along a dashed heart line so your hands draw one big heart across the nine squares. Then edit and print it.
+
+**No server stores your photos.** In the Classic booth photos stay in memory on your device. The two-person booths send photos and video directly between the two browsers (WebRTC, peer to peer). The public [PeerJS](https://peerjs.com) broker only introduces the two browsers, and nothing is uploaded or kept.
 
 ## Stack
 
-React 18, Vite, TypeScript, Tailwind CSS, Framer Motion and the Canvas 2D API. Sounds use the Web Audio API.
+React 18, Vite, TypeScript, Tailwind CSS, Framer Motion, PeerJS (WebRTC) and the Canvas 2D API. Sounds and the song use the Web Audio API.
 
 ## Getting started
 
@@ -84,15 +90,38 @@ Sounds are small 8-bit blips made with Web Audio, with no audio files. They play
 5. **Print:** the pixel booth prints for a moment, then the heart rod slides in and the strip unrolls in about 3 s with a small bounce. Each photo develops from pale pink, and the strip sways. Then Retake and Edit buttons appear.
 6. **Editor:** the preview sits on the left on desktop, with a side panel on the right. On phones the panel is a bottom sheet. Tabs: Layout · Frame · Filter · Background · Stickers.
 
+### Xmas duo (live)
+
+1. **Start the booth:** your camera turns on and you get a share link (`?tab=live&room=…`). Keep the page open.
+2. **Your other half opens the link** and presses Join. You both show up live: the host on the left, the guest on the right, both mirrored like a selfie.
+3. **Start:** either person can press it once both are on the stage. A 3-2-1 countdown runs on both screens, then Jingle Bells plays for both and a photo is taken at the end of each line (4 poses, in color). Each side captures its own camera and sends the photo to the other. If one doesn't arrive, the frame seen over the live video is used instead.
+4. **Editor:** the same editor as Classic, with a Christmas frame and snow background picked by default. **Print** sends the strip out of the booth: it is pushed out of the slot in little printer steps and develops from pale to full color, then falls out and jumps into your hands with Download, Share and Again together.
+
+The song is "Jingle Bells" (James Lord Pierpont, 1857, public domain), played as a soft 8-bit tune synthesized in `lib/song.ts`. There is no audio file.
+
+### Heart (3×3 friend booth)
+
+1. **Make a heart:** opens a room and a share link (`?tab=heart&room=…`). The board shows nine squares, each split pink | yellow, with a dashed heart drawn across all of them.
+2. **Take my 9 photos:** one square at a time, with a countdown, Retake and Next. Your half is live and the other half shows your friend's photo for that square (or their color). The heart line for that square sits on top so you can pose along it. Tap any square on the board to redo it.
+3. **Your friend** opens the link, joins and does the same for their halves. Photos are sent to each other as they are taken (both can shoot at the same time). The host page must stay open until the friend has finished.
+4. **Edit our photo:** when all 18 halves are in, pick whether the heart line is printed on the photo, then edit and print the 3×3 grid like the other booths.
+
 ## Project structure
 
 ```
 src/
-  App.tsx                   screen flow: landing → setup → camera card → booth → print → editor
+  App.tsx                   tab shell: street background, header with the booth tabs, active booth
   hooks/useCamera.ts        getUserMedia lifecycle, error mapping, stops all tracks
   components/
     ui.tsx                  Modal (pixel panel popup), Toast, MiniStrip diagram, PxIcon
-    Header.tsx              back-to-start and sound toggle icons
+    Header.tsx              back-to-start, booth tabs (Classic / Xmas duo / Heart), sound toggle
+    tabs.ts                 tab ids and the props each booth gets
+    ClassicBooth.tsx        classic flow: landing → setup → camera card → booth → print → editor
+    live/LiveDuo.tsx        live two-person Christmas booth: room, stage, song-timed shots
+    live/xmas.tsx           pixel Christmas sprites (tree, gift, candy cane, snowflake) + pixel snowfall
+    heart/HeartBooth.tsx    3×3 heart friend booth: board, heart line, per-square capture
+    PrintOut.tsx            the strip printing out of the booth machine's slot
+    shared.tsx              live video, countdown sprite, flash, status dot
     Landing.tsx             pixel booth + Start
     Setup.tsx               cuts, orientation, live mini preview, Continue
     PermissionGate.tsx      "Allow camera access?" card with an error / Try again state
@@ -104,12 +133,14 @@ src/
       Controls.tsx          Layout, Frame, Filter, Background, Stickers panels
   lib/
     assets.ts               asset paths, icon names, image preloading
-    layout.ts               computeLayout(): strip size + photo slots for every cuts × orientation
+    layout.ts               computeLayout(): strip size + photo slots for every cuts × orientation, plus the 3×3 grid
     compose.ts              renderStrip() / renderCanvas(), used by BOTH preview and export
     patterns.ts             48 frame papers in 5 categories (2 pixel-art images + procedural, seamless)
     filters.ts              15 pixel-level filters
     stickers.ts             35 pixel-art stickers
-    capture.ts              frame grab → center crop to the slot aspect → JPEG
+    capture.ts              frame grab → center crop to the slot aspect → JPEG; composePair() joins two halves
+    room.ts                 useRoom(): two-person PeerJS room (share link, data, live video)
+    song.ts                 8-bit Jingle Bells + the shot times
     export.ts               exact-resolution PNG, download, Web Share
     sound.ts                cute, quiet 8-bit sound effects + global button sounds (Web Audio)
     util.ts                 seeded PRNG, helpers, date formatting
@@ -170,7 +201,8 @@ Backgrounds use the same set, or an uploaded image.
 
 ## Notes
 
-- **Saved photos are not mirrored.** The live view is mirrored like a selfie camera, but saved photos are the true image.
+- **Saved photos are not mirrored in Classic.** The live view is mirrored like a selfie camera, but saved photos are the true image. The two-person booths save the mirrored view, so the photo matches how you posed next to each other.
+- **Two-person booths need an internet connection** to reach the PeerJS broker, and both browsers must be able to connect directly (STUN only, no TURN relay). Some strict networks block this.
 - **Review lasts 2.5 s** before moving on automatically. Change `REVIEW_MS` in `Booth.tsx` to adjust it.
 - **The camera card appears once per visit.** After you allow the camera, later sessions start it directly.
 - **Captures are capped at 1200 px** on the longest side.
