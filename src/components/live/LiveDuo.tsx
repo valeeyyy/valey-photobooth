@@ -15,7 +15,7 @@ import { PrintOut } from '../PrintOut';
 import { PrinterMachine } from '../PrinterMachine';
 import { CountdownSprite, LiveVideo, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
-import { PxIcon, Toast } from '../ui';
+import { Toast } from '../ui';
 import { canShareFiles, downloadBlob } from '../../lib/export';
 import { Snow } from './xmas';
 
@@ -91,7 +91,7 @@ async function rawStrip(pairs: string[]): Promise<string> {
     if (im.naturalWidth) g.drawImage(im, PAD, y, RAW_W - PAD * 2, PH);
   });
   g.fillStyle = '#9A3E67';
-  g.font = '600 20px Fredoka, Nunito, sans-serif';
+  g.font = '600 20px "Bricolage Grotesque", sans-serif';
   g.textAlign = 'center';
   g.fillText('xmas duo ♥', RAW_W / 2, RAW_H - 20);
   return c.toDataURL('image/jpeg', 0.88);
@@ -510,7 +510,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark"><PxIcon name="sparkle" size={14} /> xmas duo</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark">xmas duo</span>
           <AnimatePresence mode="wait">
             <motion.h1
               key={view}
@@ -537,34 +537,34 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           <div className="mt-6 flex flex-col items-start gap-3">
             {(view === 'start' || view === 'join') && (
               <button type="button" className="pxbtn pxbtn-lg" onClick={() => void enter()} data-sfx="none">
-                <PxIcon name="camera" size={18} /> {view === 'join' ? 'Join' : 'Start the booth'}
+                {view === 'join' ? 'Join' : 'Start the booth'}
               </button>
             )}
             {(view === 'hosting' || view === 'left') && room.link && (
               <>
                 <button type="button" className="pxbtn pxbtn-lg" onClick={() => void copy()}>
-                  <PxIcon name="share" size={18} /> Share the link
+                  Share the link
                 </button>
                 <p className="break-all text-[14px] text-ink-soft">{room.link}</p>
               </>
             )}
             {view === 'together' && (
               <button type="button" className="pxbtn pxbtn-lg" onClick={startTogether} disabled={!canStart} data-sfx="none">
-                <PxIcon name="camera" size={18} /> Start
+                Start
               </button>
             )}
             {view === 'together' && !canStart && <p className="text-[14px] text-ink-soft">your other half is still getting ready…</p>}
             {view === 'printed' && (
               <div className="flex w-full flex-col gap-3">
                 <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => setPhase('editor')}>
-                  <PxIcon name="sparkle" size={18} /> Decorate them
+                  Decorate them
                 </button>
                 <div className="grid grid-cols-2 gap-3">
-                  <button type="button" className="pxbtn w-full" onClick={() => void shareStrips()}>
-                    <PxIcon name="share" size={16} /> Share
+                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void shareStrips()}>
+                    Share
                   </button>
-                  <button type="button" className="pxbtn w-full" onClick={() => void saveStrips()}>
-                    <PxIcon name="download" size={16} /> Save
+                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void saveStrips()}>
+                    Save
                   </button>
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-3 border-t border-dashed border-rose/40 pt-3 text-[15px] font-bold text-rose-dark">

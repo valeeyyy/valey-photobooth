@@ -69,9 +69,9 @@ export function computeLayout(config: LayoutConfig): StripLayout {
       slots.push({ x: PAD + col * (pw + between), y: PAD + (i % 4) * (ph + g), w: pw, h: ph });
     }
   } else if (config.shape === 'grid3') {
-    // 3 × 3 of 4:3 photos (heart booth)
+    // 3 × 3 of square photos (heart booth)
     pw = 400;
-    ph = 300;
+    ph = 400;
     const g = 14;
     w = PAD * 2 + pw * 3 + g * 2;
     h = PAD + ph * 3 + g * 2 + BOTTOM;
@@ -117,7 +117,7 @@ export function computeLayout(config: LayoutConfig): StripLayout {
   };
 }
 
-export const DEFAULT_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'portrait', grid: false };
+export const DEFAULT_LAYOUT: LayoutConfig = { cuts: 1, orientation: 'portrait', grid: false };
 
 export const DUO_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'portrait', grid: false, shape: 'duo8' };
 export const HEART_LAYOUT: LayoutConfig = { cuts: 4, orientation: 'landscape', grid: false, shape: 'grid3' };

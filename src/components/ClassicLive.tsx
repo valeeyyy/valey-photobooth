@@ -6,13 +6,13 @@ import type { StripLayout } from '../lib/layout';
 import { sfx } from '../lib/sound';
 import { PrinterMachine } from './PrinterMachine';
 import { CountdownSprite, LiveVideo } from './shared';
-import { PxIcon, Toast } from './ui';
+import { Toast } from './ui';
 
-/** Seconds each pose is held after the first one (the timer under the photo). */
-const POSE = 4;
+/** Seconds per photo (the timer under the photo), the same pace as the Xmas booth. */
+const POSE = 3.3;
 const COUNT_FROM = 3;
 
-type Phase = 'ready' | 'countdown' | 'shooting' | 'printing' | 'printed';
+type Phase = 'ready' | 'countdown' | 'shooting' | 'result' | 'printing' | 'printed';
 
 interface Props {
   stream: MediaStream | null;
@@ -48,10 +48,6 @@ async function rawStrip(layout: StripLayout, photos: string[]): Promise<string> 
     const im = imgs[i];
     if (im?.naturalWidth) g.drawImage(im, r.x, r.y, r.w, r.h);
   });
-  g.fillStyle = '#9A3E67';
-  g.font = `600 ${Math.round(layout.w * 0.045)}px Fredoka, Nunito, sans-serif`;
-  g.textAlign = 'center';
-  g.fillText('photobooth ♥', c.width / 2, c.height - Math.round(layout.h * 0.04) - 10);
   return c.toDataURL('image/jpeg', 0.9);
 }
 
@@ -101,14 +97,10 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
       if (count > 1) setCount(count - 1);
       else {
         setCount(null);
-        capture(0);
-        if (n === 1) setPhase('printing');
-        else {
-          setIndex(1);
-          setPhase('shooting');
-        }
+        setIndex(0);
+        setPhase('shooting');
       }
-    }, 800);
+    }, 750);
     return () => clearTimeout(t);
   }, [phase, count, capture, n]);
 
@@ -127,7 +119,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
       }
       if (p >= 1) {
         capture(index);
-        if (index >= n - 1) setPhase('printing');
+        if (index >= n - 1) setPhase('result');
         else setIndex(index + 1);
         return;
       }
@@ -137,13 +129,21 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
     return () => cancelAnimationFrame(raf);
   }, [phase, index, n, capture]);
 
-  // all in: camera off, make the strip and print it
+  // all in: show the finished strip for a moment, then print it
+  useEffect(() => {
+    if (phase !== 'result') return;
+    onShot();
+    const t = setTimeout(() => setPhase('printing'), 2200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  // make the strip and print it
   useEffect(() => {
     if (phase !== 'printing' || strip) return;
-    onShot();
     const t = setTimeout(async () => {
       setStrip(await rawStrip(layout, photosRef.current.map((p) => p ?? '')));
-    }, 500);
+    }, 200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, strip]);
@@ -177,19 +177,25 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
       ? ['ready', 'when you are']
       : shooting
         ? ['strike', 'a pose']
-        : phase === 'printing'
-          ? ['printing', 'your strip']
-          : ['your strip', 'is ready'];
+        : phase === 'result'
+          ? ['looking', 'good!']
+          : phase === 'printing'
+            ? ['printing', 'your strip']
+            : ['your strip', 'is ready'];
   const sub =
     phase === 'ready'
-      ? `${n} ${n === 1 ? 'photo' : 'photos'}, one after another. After the 3-2-1 the timer under each photo shows when the next one is taken.`
+      ? n === 1
+        ? 'One photo. After the 3-2-1 the timer under the frame shows when it’s taken.'
+        : `${n} photos, one after another. After the 3-2-1 the timer under each photo shows when the next one is taken.`
       : phase === 'countdown'
         ? 'Get ready…'
         : phase === 'shooting'
           ? 'Next photo when the timer under the frame fills up.'
-          : phase === 'printing'
+          : phase === 'result'
+            ? 'All done! Sending it to the printer…'
+            : phase === 'printing'
             ? 'Hot off the machine…'
-            : 'Decorate it with frames, stickers and a date, or save it just like this.';
+            : 'Decorate it with frames, stickers and your own text, or save it just like this.';
 
   // fit the strip in the space on the right
   const aspect = layout.w / layout.h;
@@ -208,7 +214,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
           animate={{ opacity: 1, y: 0 }}
         >
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark">
-            <PxIcon name="camera" size={14} /> classic
+            classic
           </span>
           <AnimatePresence mode="wait">
             <motion.h1
@@ -247,7 +253,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
             {phase === 'ready' && (
               <>
                 <button type="button" className="pxbtn pxbtn-lg w-full" onClick={start} data-sfx="none">
-                  <PxIcon name="camera" size={18} /> Start
+                  Start
                 </button>
                 <button type="button" className="pxlink self-start px-0" onClick={onRetake}>
                   ← Change layout
@@ -257,19 +263,19 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
             {phase === 'printed' && strip && (
               <>
                 <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => onEdit(photosRef.current.map((p) => p ?? ''))}>
-                  <PxIcon name="sparkle" size={18} /> Decorate it
+                  Decorate it
                 </button>
                 <div className="grid grid-cols-2 gap-3">
-                  <button type="button" className="pxbtn w-full" onClick={() => void share()}>
-                    <PxIcon name="share" size={16} /> Share
+                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void share()}>
+                    Share
                   </button>
-                  <button type="button" className="pxbtn w-full" onClick={() => void save()}>
-                    <PxIcon name="download" size={16} /> Save
+                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void save()}>
+                    Save
                   </button>
                 </div>
                 <div className="mt-1 border-t border-dashed border-rose/40 pt-3">
                   <button type="button" className="pxlink px-0" onClick={onRetake}>
-                    <PxIcon name="retake" size={15} /> Take new photos
+                    Take new photos
                   </button>
                 </div>
               </>
@@ -327,12 +333,6 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
                   </div>
                 );
               })}
-              <span
-                className="absolute inset-x-0 text-center font-display font-semibold text-rose-dark"
-                style={{ bottom: `${(layout.h * 0.04 / layout.h) * 100}%`, fontSize: 'clamp(11px, 1.6vw, 16px)' }}
-              >
-                photobooth ♥
-              </span>
             </motion.div>
           )}
         </div>

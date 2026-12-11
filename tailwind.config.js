@@ -15,8 +15,8 @@ export default {
         line: '#F3C2D6',
       },
       fontFamily: {
-        display: ['Fredoka', 'Nunito', 'ui-rounded', 'system-ui', 'sans-serif'],
-        sans: ['Nunito', 'ui-rounded', 'system-ui', 'sans-serif'],
+        display: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
+        sans: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
       },
     },
   },
