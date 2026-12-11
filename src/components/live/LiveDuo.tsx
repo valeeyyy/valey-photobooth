@@ -256,13 +256,13 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     return () => clearTimeout(t);
   }, [phase, count]);
 
-  // Photos are saved the right way round (not mirrored); each person is one square half.
+  // Photos are saved as you see yourself on screen (selfie view); each person is one square half.
   const shoot = useCallback(
     (i: number) => {
       const v = myVideo.current;
-      const url = v ? captureFrame(v, 1, false, 900, 0.85) : null;
+      const url = v ? captureFrame(v, 1, true, 900, 0.85) : null;
       const tv = theirVideo.current;
-      backup.current[i] = tv && tv.videoWidth ? captureFrame(tv, 1, false, 900, 0.85) : null;
+      backup.current[i] = tv && tv.videoWidth ? captureFrame(tv, 1, true, 900, 0.85) : null;
       sfx.shutter();
       if (!url) return;
       setMine((p) => {

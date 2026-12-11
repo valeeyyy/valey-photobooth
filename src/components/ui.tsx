@@ -8,6 +8,10 @@ const pop = { type: 'spring', stiffness: 420, damping: 26 } as const;
 
 /** Inside the strip editor the original pixel icons are kept. */
 const PixelIcons = createContext(false);
+/** Line icons inside the editor, for the buttons that match the rest of the site. */
+export function LineIcons({ children }: { children: ReactNode }) {
+  return <PixelIcons.Provider value={false}>{children}</PixelIcons.Provider>;
+}
 export function PixelUi({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <PixelIcons.Provider value={true}>

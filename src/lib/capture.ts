@@ -5,8 +5,8 @@ const MAX_SIDE = 1200;
 
 /**
  * Grab the current video frame, center-crop it to `aspect` (w/h) and return
- * a JPEG data URL. The live preview is mirrored with CSS (selfie view), but
- * the raw frame is the true image, so the saved photo reads correctly.
+ * a JPEG data URL. Pass mirror to save it the way the (mirrored) live
+ * preview looks, so a raised right hand stays on the right.
  */
 export function captureFrame(video: HTMLVideoElement, aspect: number, mirror = false, maxSide = MAX_SIDE, quality = 0.92): string | null {
   const vw = video.videoWidth;

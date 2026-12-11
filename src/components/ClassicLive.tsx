@@ -7,7 +7,7 @@ import { sfx } from '../lib/sound';
 import { PrinterMachine } from './PrinterMachine';
 import { LiveVideo } from './shared';
 import { CARD } from './Setup';
-import { Toast } from './ui';
+import { PxIcon, Toast } from './ui';
 
 /** Seconds per photo (the timer under the photo), the same pace as the Xmas booth. */
 const POSE = 3.3;
@@ -73,7 +73,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
 
   const capture = useCallback((i: number) => {
     const v = videoRef.current;
-    const url = v ? captureFrame(v, layout.aspect, false, 1200, 0.88) : null;
+    const url = v ? captureFrame(v, layout.aspect, true, 1200, 0.88) : null;
     sfx.shutter();
     setPhotos((p) => {
       const next = [...p];
@@ -219,7 +219,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
             ? 'All done! Sending it to the printer…'
             : phase === 'printing'
             ? 'Hot off the machine…'
-            : 'Decorate it with frames, stickers and your own text, or save it just like this.';
+            : 'Decorate it with frames, stickers and your own text, or download it just like this.';
 
   // fit the strip in the space on the right
   const aspect = layout.w / layout.h;
@@ -297,23 +297,22 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
               </div>
             )}
             {phase === 'printed' && strip && (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <button type="button" className="pxbtn w-full" onClick={() => onEdit(photosRef.current.map((p) => p ?? ''))}>
-                    Decorate it
+              <div className="flex flex-col items-center gap-5">
+                <button type="button" className="pxbtn pxbtn-lg w-full max-w-[320px]" onClick={() => onEdit(photosRef.current.map((p) => p ?? ''))}>
+                  Decorate it
+                </button>
+                <div className="flex items-center justify-center gap-4">
+                  <button type="button" className="pxicon" onClick={() => void save()} aria-label="Download" title="Download">
+                    <PxIcon name="download" size={21} />
                   </button>
-                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void save()}>
-                    Save
+                  <button type="button" className="pxicon" onClick={() => void share()} aria-label="Share" title="Share">
+                    <PxIcon name="share" size={21} />
                   </button>
-                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void share()}>
-                    Share
-                  </button>
-                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={onRetake}>
-                    New photos
+                  <button type="button" className="pxicon" onClick={onRetake} aria-label="Take new photos" title="Take new photos">
+                    <PxIcon name="retake" size={21} />
                   </button>
                 </div>
-                <p className="text-[14px] text-ink-soft">Tip: drag your strip around inside the machine.</p>
-              </>
+              </div>
             )}
           </div>
         </motion.div>
@@ -346,7 +345,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
                   >
                     {isLive && !src ? (
                       <>
-                        <LiveVideo ref={videoRef} stream={stream} mirror={false} label="Your camera" />
+                        <LiveVideo ref={videoRef} stream={stream} label="Your camera" />
                         <span className="absolute right-2 top-1.5 z-10 font-display text-[15px] font-bold text-paper" style={{ textShadow: '0 1px 3px rgba(0,0,0,.5)' }}>
                           {i + 1}/{n}
                         </span>
@@ -361,13 +360,6 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
                         <img src={src} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
                         {phase === 'review' && i === index && (
                           <>
-                            <button
-                              type="button"
-                              className="pxbtn pxbtn-soft pxbtn-sm absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
-                              onClick={retake}
-                            >
-                              Retake
-                            </button>
                             <span className="absolute inset-x-0 bottom-0 z-10 h-1.5 bg-paper/30" aria-hidden="true">
                               <span className="block h-full bg-paper/90" style={{ width: `${(1 - progress) * 100}%` }} />
                             </span>

@@ -1,19 +1,22 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { ASSETS } from '../lib/assets';
 
 /** A muted, inline <video> showing a MediaStream (mirrored like a selfie by default). */
 export const LiveVideo = forwardRef<HTMLVideoElement, { stream: MediaStream | null; mirror?: boolean; className?: string; label?: string }>(
   function LiveVideo({ stream, mirror = true, className = '', label }, ref) {
+    // its own ref, so the stream is attached even when the caller passes none
+    const inner = useRef<HTMLVideoElement>(null);
+    useImperativeHandle(ref, () => inner.current as HTMLVideoElement, []);
     useEffect(() => {
-      const v = ref && typeof ref === 'object' ? ref.current : null;
+      const v = inner.current;
       if (!v) return;
       if (v.srcObject !== stream) v.srcObject = stream;
       if (stream) v.play().catch(() => undefined);
-    }, [stream, ref]);
+    }, [stream]);
     return (
       <video
-        ref={ref}
+        ref={inner}
         className={`absolute inset-0 h-full w-full object-cover ${mirror ? '-scale-x-100' : ''} ${className}`}
         playsInline
         muted

@@ -10,17 +10,18 @@ import { stampDate } from '../../lib/util';
 import { Editor } from '../editor/Editor';
 import { PermissionGate } from '../PermissionGate';
 import { PrintOut } from '../PrintOut';
-import { CountdownSprite, LiveVideo, StatusDot } from '../shared';
+import { LiveVideo, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
 import { Toast } from '../ui';
 
 const CELLS = 9;
 export const PINK = '#FFAFCC';
 export const YELLOW = '#FFE99A';
-/** Seconds per photo and per countdown number, the same pace as the Xmas booth. */
+/** Seconds per photo (the timer under the half), the same pace as Classic. */
 const POSE = 3.3;
-const TICK = 0.75;
-const COUNT_FROM = 3;
+/** Seconds each photo stays up so the person who took it can retake it. */
+const REVIEW = 2.6;
+type Stage = 'shoot' | 'review';
 /** Pink then yellow in every square: 18 turns. */
 const TURNS = CELLS * 2;
 /** Each square is 1:1, so each person's half is 1:2. */
@@ -53,26 +54,28 @@ export function HeartLine({ cell = null, width = 2.5, className = '' }: { cell?:
 const STATUS: Record<RoomStatus, string> = {
   idle: 'not connected',
   opening: 'opening your booth…',
-  waiting: 'waiting for your friend to open the link',
+  waiting: 'waiting for your lover to open the link',
   connecting: 'connecting…',
-  connected: 'your friend is here',
-  left: 'your friend left · they can come back with the same link',
-  nohost: 'waiting for your friend’s booth to open…',
+  connected: 'your lover is here',
+  left: 'your lover left · they can come back with the same link',
+  nohost: 'waiting for your lover’s booth to open…',
   error: 'couldn’t connect · check your connection',
 };
 
 type Phase = 'intro' | 'board' | 'shoot' | 'editor';
 const blank = () => Array<string | null>(CELLS).fill(null);
-/** Turn k: square k / 2, pink (host) first, then yellow (friend). */
+/** Turn k: square k / 2, pink (host) first, then yellow (their lover). */
 const turnOf = (k: number) => ({ cell: Math.floor(k / 2), side: (k % 2 ? 'r' : 'l') as 'l' | 'r' });
 
 export function HeartBooth({ setVeil, setHome }: TabProps) {
   const camera = useCamera();
   const [phase, setPhase] = useState<Phase>('intro');
   const [left, setLeft] = useState(blank); // the host: pink
-  const [right, setRight] = useState(blank); // the friend: yellow
+  const [right, setRight] = useState(blank); // the lover: yellow
   const [turn, setTurn] = useState(0);
-  const [count, setCount] = useState<number | null>(null);
+  const [stage, setStage] = useState<Stage>('shoot');
+  /** Bumped on every step so the timer restarts, even for a retake of the same turn. */
+  const [stepKey, setStepKey] = useState(0);
   const [progress, setProgress] = useState(0);
   const [flash, setFlash] = useState<{ k: number; cell: number; side: 'l' | 'r' } | null>(null);
   const [videoReady, setVideoReady] = useState(false);
@@ -83,19 +86,19 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const [toast, setToast] = useState<string | null>(null);
   const [gate, setGate] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const begin = useRef<() => void>(() => undefined);
+  const step = useRef<(k: number, st: Stage, send: boolean) => void>(() => undefined);
 
   const onMessage = useCallback((m: Msg) => {
     if (m.t === 'half' && typeof m.i === 'number' && m.i >= 0 && m.i < CELLS) {
       const i = m.i;
       const data = typeof m.data === 'string' ? m.data : null;
-      // the other person's halves: the host's are left, the friend's right
+      // the other person's halves: the host's are left, their lover's right
       (m.side === 'l' ? setLeft : setRight)((h) => {
         const n = [...h];
         n[i] = data;
         return n;
       });
-    } else if (m.t === 'go') begin.current();
+    } else if (m.t === 'step' && typeof m.k === 'number') step.current(m.k, m.st === 'review' ? 'review' : 'shoot', false);
     else if (m.t === 'full') setToast('That booth already has two people');
   }, []);
 
@@ -103,7 +106,8 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const room = useRoom({
     prefix: 'heart',
     tab: 'heart',
-    video: false,
+    // live video too, so each of you can watch the other pose on their turn
+    video: true,
     onMessage,
     onConnect: () => {
       sfx.joined();
@@ -154,9 +158,18 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const openBooth = async () => {
     unlockAudio();
     setPhase('board');
-    void startCamera();
-    await room.open();
+    const ok = await camera.start();
+    setGate(!ok);
+    // without a camera you can still join; the room opens with no video
+    if (!ok) await room.open();
   };
+  // open the room once the camera is on (so it carries the video), or swap the camera in later
+  useEffect(() => {
+    if (!camera.stream) return;
+    if (room.status === 'idle' || room.status === 'error') void room.open(camera.stream);
+    else room.replaceStream(camera.stream);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.stream]);
 
   // ---- shooting together: 3-2-1, then pink, yellow, pink, yellow… ----
   const capture = useCallback(
@@ -178,73 +191,91 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   captureRef.current = capture;
   const meRef = useRef(me);
   meRef.current = me;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const stepKeyRef = useRef(stepKey);
+  stepKeyRef.current = stepKey;
 
-  begin.current = () => {
-    unlockAudio();
-    setLeft(blank());
-    setRight(blank());
-    setTurn(0);
+  /**
+   * One step of the session: turn k, shooting or showing the photo for a retake.
+   * Whoever's turn it is runs the timer that ends the step and sends the next step
+   * to the other browser, so both stay in step even after a retake.
+   */
+  step.current = (k, st, send) => {
+    if (send) room.send({ t: 'step', k, st });
+    if (k >= TURNS) {
+      sfx.chime();
+      camera.stop();
+      setPhase('board');
+      return;
+    }
+    if (k === 0 && st === 'shoot' && phaseRef.current !== 'shoot') {
+      unlockAudio();
+      setLeft(blank());
+      setRight(blank());
+      setPhase('shoot');
+    }
+    setTurn(k);
+    setStage(st);
     setProgress(0);
-    setCount(COUNT_FROM);
-    setPhase('shoot');
+    setStepKey((x) => x + 1);
   };
 
   const startTogether = () => {
     if (!connected) return;
-    room.send({ t: 'go' });
-    setTimeout(() => begin.current(), Math.min(400, room.rtt() / 2));
+    step.current(0, 'shoot', true);
   };
 
+  /** Only the person who just took the photo can retake it or move on. */
+  const retake = () => {
+    const { cell } = turnOf(turn);
+    setMine((h) => {
+      const n = [...h];
+      n[cell] = null;
+      return n;
+    });
+    room.send({ t: 'half', side: me, i: cell, data: null });
+    step.current(turn, 'shoot', true);
+  };
+  const keep = () => step.current(turn + 1, 'shoot', true);
+
+  // the timer for the current step; it ends the step on the side whose turn it is
   useEffect(() => {
     if (!shooting) return;
-    let raf = 0;
+    const k = turn;
+    const st = stage;
+    const { cell, side } = turnOf(k);
+    const mineTurn = side === meRef.current;
+    const dur = (st === 'shoot' ? POSE : REVIEW) * 1000;
     const t0 = performance.now();
-    const intro = COUNT_FROM * TICK;
-    let lastCount = -1;
-    let done = 0; // turns finished
-    let ticked = -1;
+    let ticked = false;
+    let raf = 0;
     const loop = () => {
-      const e = (performance.now() - t0) / 1000;
-      if (e < intro) {
-        const c = COUNT_FROM - Math.floor(e / TICK);
-        if (c !== lastCount) {
-          lastCount = c;
-          setCount(c);
-          sfx.tick(c);
-        }
-      } else {
-        if (lastCount !== 0) {
-          lastCount = 0;
-          setCount(null);
-        }
-        const k = Math.floor((e - intro) / POSE);
-        while (done < Math.min(k, TURNS)) {
-          const { cell, side } = turnOf(done);
-          if (side === meRef.current) captureRef.current(cell);
+      const p = Math.min(1, (performance.now() - t0) / dur);
+      setProgress(p);
+      if (st === 'shoot' && !ticked && p > 0.78) {
+        ticked = true;
+        sfx.tick(1);
+      }
+      if (p >= 1) {
+        if (st === 'shoot') {
           sfx.shutter();
-          setFlash({ k: done, cell, side });
-          done++;
+          setFlash({ k: stepKeyRef.current, cell, side });
         }
-        if (done >= TURNS) {
-          sfx.chime();
-          camera.stop();
-          setPhase('board');
-          return;
+        if (mineTurn) {
+          if (st === 'shoot') {
+            captureRef.current(cell);
+            step.current(k, 'review', true);
+          } else step.current(k + 1, 'shoot', true);
         }
-        const p = ((e - intro) % POSE) / POSE;
-        if (p > 0.78 && ticked !== done) {
-          ticked = done;
-          sfx.tick(1);
-        }
-        setTurn(done);
-        setProgress(p);
+        return;
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shooting]);
+  }, [shooting, stepKey]);
 
   // ---- the finished grid ----
   const makePhoto = async () => {
@@ -297,19 +328,21 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   }
 
   const cur = turnOf(Math.min(turn, TURNS - 1));
-  const myTurn = shooting && count === null && cur.side === me;
+  const myTurn = shooting && cur.side === me;
   const camOn = !!camera.stream;
-  // where my live camera shows: the first square while waiting, my half of the current square while shooting
-  const nextMine = mine.findIndex((m, i) => !m && i >= cur.cell);
-  const liveCell = shooting ? (nextMine < 0 ? undefined : nextMine) : phase === 'board' && !allDone && camOn ? 0 : undefined;
+  const waiting = phase === 'board' && !allDone;
+  // my camera shows only while I'm posing (and in square 1 while we wait);
+  // on the other person's turn I watch their camera in their half instead
+  const liveCell = shooting ? (myTurn && stage === 'shoot' ? cur.cell : undefined) : waiting && camOn ? 0 : undefined;
+  const theirLiveCell = shooting ? (!myTurn && stage === 'shoot' ? cur.cell : undefined) : waiting && room.remote ? 0 : undefined;
 
   const legend = (
     <div className="flex items-center gap-4 text-[15px] text-ink">
       <span className="flex items-center gap-2">
-        <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: PINK, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'your friend' : 'you'}
+        <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: PINK, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'your lover' : 'you'}
       </span>
       <span className="flex items-center gap-2">
-        <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: YELLOW, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'you' : 'your friend'}
+        <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: YELLOW, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'you' : 'your lover'}
       </span>
     </div>
   );
@@ -317,18 +350,19 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   let title: string[];
   let sub: string;
   if (phase === 'intro') {
-    title = guest ? ['your friend', 'saved you', 'a half'] : ['nine squares', 'one heart'];
+    title = guest ? ['your lover', 'saved you', 'a half'] : ['nine squares', 'one heart'];
     sub = guest
       ? 'You’re yellow, they’re pink. You take turns in every square, pink then yellow, and your two halves finish the heart together.'
-      : 'You’re pink, your friend is yellow. Send them the link, then shoot together: pink, yellow, square by square, until the heart is whole.';
+      : 'You’re pink, your lover is yellow. Send them the link, then shoot together: pink, yellow, square by square, until the heart is whole.';
   } else if (shooting) {
-    if (count !== null) {
-      title = ['get', 'ready'];
-      sub = 'Pink goes first in square 1…';
-    } else {
-      title = ['square', `${cur.cell + 1} of 9`];
-      sub = myTurn ? 'Your turn! Pose along the heart line before the timer fills up.' : 'Your friend’s turn. Get ready, you’re next.';
-    }
+    title = ['square', `${cur.cell + 1} of 9`];
+    sub = myTurn
+      ? stage === 'shoot'
+        ? 'Your turn! Pose along the heart line before the timer fills up.'
+        : 'Not happy with it? Retake it now, or it moves on by itself.'
+      : stage === 'shoot'
+        ? 'Your lover is posing, watch them in their half. You’re next.'
+        : 'Your lover is checking their photo…';
   } else if (allDone) {
     title = ['your heart', 'is ready'];
     sub = 'Both halves are in. Turn the heart line on or off, then make it yours in the editor.';
@@ -336,19 +370,19 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
     title = ['our', 'heart'];
     sub = connected
       ? guest
-        ? 'You’re both here. Your friend starts the booth, so get comfy in the yellow half.'
+        ? 'You’re both here. Your lover starts the booth, so get comfy in the yellow half.'
         : 'You’re both here! Start whenever you’re ready, the photos switch between you every few seconds.'
       : guest
-        ? 'Connecting you to your friend’s booth…'
-        : 'Send the link to your friend. Once they open it you can start together.';
+        ? 'Connecting you to your lover’s booth…'
+        : 'Send the link to your lover. Once they open it you can start together.';
   }
 
   const boardW = 'min(calc(100vw - 32px), 640px, calc(100dvh - 150px))';
 
   return (
-    <section className="flex flex-1 flex-col px-4 pb-8 pt-2 sm:px-8" aria-label="Heart friend booth">
+    <section className="flex flex-1 flex-col px-4 pb-8 pt-2 sm:px-8" aria-label="Heart booth for two lovers">
       <p className="sr-only" aria-live="assertive">
-        {count ? String(count) : myTurn ? `Your turn, square ${cur.cell + 1}` : ''}
+        {myTurn && stage === 'shoot' ? `Your turn, square ${cur.cell + 1}` : ''}
       </p>
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-6 lg:flex-row lg:justify-between lg:gap-10">
         {/* left: the words and the buttons */}
@@ -383,7 +417,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
               <div className="flex gap-1">
                 {Array.from({ length: TURNS }, (_, k) => (
                   <i key={k} className="relative h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: k % 2 ? 'rgba(232,196,80,.3)' : 'rgba(226,133,164,.3)' }}>
-                    <b className="absolute inset-y-0 left-0" style={{ background: k % 2 ? '#E8C450' : '#E285A4', width: `${(k < turn ? 1 : k === turn && count === null ? progress : 0) * 100}%` }} />
+                    <b className="absolute inset-y-0 left-0" style={{ background: k % 2 ? '#E8C450' : '#E285A4', width: `${(k < turn || (k === turn && stage === 'review') ? 1 : k === turn ? progress : 0) * 100}%` }} />
                   </i>
                 ))}
               </div>
@@ -396,7 +430,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
                 <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: me === 'l' ? PINK : YELLOW, boxShadow: '0 0 0 1.5px #9A3E67' }} /> you {myCount}/9
               </span>
               <span className="flex items-center gap-2">
-                <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: me === 'l' ? YELLOW : PINK, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'them' : 'friend'} {theirCount}/9
+                <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: me === 'l' ? YELLOW : PINK, boxShadow: '0 0 0 1.5px #9A3E67' }} /> {guest ? 'them' : 'lover'} {theirCount}/9
               </span>
             </div>
           )}
@@ -453,14 +487,14 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         </motion.div>
 
         {/* right: the board, where the photos are taken */}
-        <motion.div className="relative flex flex-1 items-center justify-center" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
+        <motion.div className="relative flex flex-1 flex-col items-center justify-center" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
           <div className="relative rounded-[18px] bg-white p-2 shadow-[0_0_0_2px_#6B2747,10px_12px_0_rgba(107,39,71,.16)]" style={{ width: boardW }}>
             <Board
               left={left}
               right={right}
               current={shooting ? cur.cell : liveCell}
-              activeSide={shooting && count === null ? cur.side : undefined}
-              timer={shooting && count === null ? progress : null}
+              activeSide={shooting ? cur.side : undefined}
+              timer={shooting ? (stage === 'shoot' ? progress : 1 - progress) : null}
               mineSide={phase === 'intro' ? undefined : me}
               liveCell={liveCell}
               live={
@@ -469,10 +503,30 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
                   <VideoReadyWatch video={videoRef} stream={camera.stream} onReady={setVideoReady} />
                 </>
               }
+              theirLiveCell={theirLiveCell}
+              theirLive={room.remote ? <LiveVideo stream={room.remote} label="Your lover’s camera" /> : null}
               flash={flash}
-              overlay={shooting ? <CountdownSprite n={count} id="heart" plain /> : null}
             />
           </div>
+          {/* retake sits under the board, for the person who just took the photo */}
+          {shooting && (
+            <div className="mt-5 flex h-[50px] w-full items-center justify-center gap-3" style={{ maxWidth: boardW }}>
+              {myTurn && stage === 'review' ? (
+                <>
+                  <button type="button" className="pxbtn pxbtn-soft flex-1" onClick={retake}>
+                    Retake
+                  </button>
+                  <button type="button" className="pxbtn flex-1" onClick={keep}>
+                    Keep it
+                  </button>
+                </>
+              ) : (
+                <p className="text-center text-[15px] font-semibold text-ink-soft">
+                  {myTurn ? 'Hold that pose…' : 'Your lover’s turn'}
+                </p>
+              )}
+            </div>
+          )}
         </motion.div>
       </div>
 
@@ -508,8 +562,9 @@ function Board({
   mineSide,
   liveCell,
   live,
+  theirLiveCell,
+  theirLive,
   flash,
-  overlay,
 }: {
   left: (string | null)[];
   right: (string | null)[];
@@ -521,9 +576,10 @@ function Board({
   /** The square where my half shows the live camera. */
   liveCell?: number;
   live: React.ReactNode;
+  /** The square where the other person's half shows their live camera (their turn). */
+  theirLiveCell?: number;
+  theirLive: React.ReactNode;
   flash: { k: number; cell: number; side: 'l' | 'r' } | null;
-  /** Drawn over the whole current square (countdown). */
-  overlay?: React.ReactNode;
 }) {
   return (
     <div className="relative grid grid-cols-3 gap-[6px] overflow-hidden rounded-[12px]" style={{ aspectRatio: '1 / 1' }}>
@@ -534,15 +590,16 @@ function Board({
             {(['l', 'r'] as const).map((s) => {
               const src = s === 'l' ? left[i] : right[i];
               const isLive = liveCell === i && s === mineSide && !src;
+              const isTheirLive = theirLiveCell === i && s !== mineSide && !src && !!theirLive;
               const active = isCurrent && activeSide === s;
               return (
                 <span key={s} className="relative block h-full overflow-hidden" style={{ background: s === 'l' ? PINK : YELLOW }}>
-                  {isLive ? live : src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+                  {isLive ? live : isTheirLive ? theirLive : src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
                   {active && (
                     <>
                       <span className="pointer-events-none absolute inset-0 z-10 ring-[3px] ring-inset ring-white/90" aria-hidden="true" />
-                      {s !== mineSide && !src && (
-                        <span className="absolute inset-0 grid place-items-center px-1 text-center font-display text-[12px] font-bold text-ink/70 sm:text-[14px]">your friend</span>
+                      {s !== mineSide && !src && !isTheirLive && (
+                        <span className="absolute inset-0 grid place-items-center px-1 text-center font-display text-[12px] font-bold text-ink/70 sm:text-[14px]">your lover</span>
                       )}
                       {timer !== null && (
                         <span className="absolute inset-x-0 bottom-0 z-10 h-1.5 bg-white/40" aria-hidden="true">
@@ -557,7 +614,6 @@ function Board({
                 </span>
               );
             })}
-            {isCurrent && overlay}
           </div>
         );
       })}

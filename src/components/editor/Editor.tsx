@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { STAMP_FONTS, type CanvasRenderOptions, type DateStamp, type Format } from '../../lib/compose';
-import { canShareFiles, downloadBlob, exportFilename, renderPng, shareBlob } from '../../lib/export';
+import { downloadBlob, exportFilename, renderPng, shareBlob } from '../../lib/export';
 import { applyFilter, FILTER_MAP, FILTERS, type FilterId } from '../../lib/filters';
 import type { StripLayout } from '../../lib/layout';
 import type { PaperId } from '../../lib/patterns';
@@ -8,7 +8,7 @@ import { loadStickerImages, type Sticker, type StickerKind } from '../../lib/sti
 import { preloadUi, type IconName } from '../../lib/assets';
 import { sfx } from '../../lib/sound';
 import { loadImage } from '../../lib/util';
-import { Modal, PixelUi, PxIcon, Toast } from '../ui';
+import { LineIcons, Modal, PixelUi, PxIcon, Toast } from '../ui';
 import { FilterPanel, FramePanel, LayoutPanel, StickerPanel } from './Controls';
 import { PreviewCanvas } from './PreviewCanvas';
 
@@ -84,7 +84,6 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
   const [busy, setBusy] = useState<null | 'download' | 'share' | 'print'>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [canShare] = useState(canShareFiles);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
@@ -338,59 +337,41 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
           )}
         </div>
 
-        <div className="flex items-center gap-2 border-t-2 border-dashed border-[#efc6d3] pt-3">
-          <button
-            type="button"
-            className="pxicon shrink-0"
-            onClick={() => setConfirmReset(true)}
-            aria-label="Start over"
-            title="Start over"
-          >
-            <PxIcon name="retake" size={24} />
-          </button>
-          {onPrint && (
+        {/* the same as Classic's finished strip: one main button, round line icons under it */}
+        <LineIcons>
+          <div className="flex flex-col items-center gap-2.5 border-t-2 border-dashed border-[#efc6d3] pt-3">
             <button
               type="button"
-              className="pxbtn pxbtn-berry pxbtn-sm flex-1"
-              onClick={doPrint}
+              className="pxbtn pxbtn-sm w-full max-w-[260px]"
+              onClick={onPrint ? doPrint : () => doExport('download')}
               disabled={!ready || !!busy}
-              aria-busy={busy === 'print'}
+              aria-busy={busy === 'print' || (!onPrint && busy === 'download')}
               data-sfx="none"
             >
-              <PxIcon name="sparkle" size={14} /> {busy === 'print' ? '…' : 'Print'}
+              {onPrint ? (busy === 'print' ? '…' : 'Print it') : busy === 'download' ? '…' : 'Download'}
             </button>
-          )}
-          {!onPrint && <button
-            type="button"
-            className="pxbtn pxbtn-berry pxbtn-sm flex-1"
-            onClick={() => doExport('download')}
-            disabled={!ready || !!busy}
-            aria-busy={busy === 'download'}
-            data-sfx="none"
-          >
-            <PxIcon name="download" size={14} /> {busy === 'download' ? '…' : 'Download'}
-          </button>}
-          {canShare && !onPrint && (
-            <button
-              type="button"
-              className="pxicon shrink-0"
-              onClick={() => doExport('share')}
-              disabled={!ready || !!busy}
-              aria-label="Share"
-              title="Share"
-            >
-              <PxIcon name="share" size={24} />
-            </button>
-          )}
-        </div>
+            <div className="flex items-center justify-center gap-3">
+              {onPrint && (
+                <button type="button" className="pxicon" onClick={() => doExport('download')} disabled={!ready || !!busy} aria-label="Download" title="Download">
+                  <PxIcon name="download" size={20} />
+                </button>
+              )}
+              <button type="button" className="pxicon" onClick={() => doExport('share')} disabled={!ready || !!busy} aria-label="Share" title="Share">
+                <PxIcon name="share" size={20} />
+              </button>
+              <button type="button" className="pxicon" onClick={() => setConfirmReset(true)} aria-label="Start over" title="Start over">
+                <PxIcon name="retake" size={20} />
+              </button>
+            </div>
+          </div>
+        </LineIcons>
       </aside>
       {/* spacer so the page can scroll above the fixed sheet on phones */}
       <div className="h-[46dvh] lg:hidden" aria-hidden="true" />
 
       <Modal open={confirmReset} onClose={() => setConfirmReset(false)} labelledBy="reset-title">
         <div
-          className="mx-auto mb-4 grid h-20 w-20 place-items-center rounded-full bg-gradient-to-b from-[#ffc3d8] to-[#f9a3c3] text-rose-dark"
-          style={{ boxShadow: 'inset 0 0 0 1.5px rgba(154,62,103,.25), 0 8px 20px rgba(154,62,103,.2)' }}
+          className="pxbadge mx-auto mb-4 h-20 w-20"
           aria-hidden="true"
         >
           <PxIcon name="retake" size={34} />

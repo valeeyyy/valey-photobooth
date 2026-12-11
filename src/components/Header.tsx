@@ -33,30 +33,21 @@ export function Header({ muted, onToggleMute, onHome, tab, onTab }: Props) {
         </AnimatePresence>
       </div>
 
-      <nav aria-label="Booths" className="navbar flex min-w-0 items-center gap-1 p-1">
+      <nav aria-label="Booths" className="flex min-w-0 items-center gap-2 max-[480px]:gap-1.5">
         {TABS.map((t) => {
           const on = tab === t.id;
           return (
             <button
               key={t.id}
               type="button"
-              className={`navtab relative flex h-[38px] items-center whitespace-nowrap px-3.5 font-display text-[14.5px] max-[480px]:px-2.5 max-[480px]:text-[13.5px] font-semibold tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-berry sm:px-4 sm:text-[15px] ${
-                on ? 'text-paper' : 'text-ink-soft hover:text-ink'
-              }`}
+              className="pxchip px-4 text-[15px] max-[480px]:h-10 max-[480px]:px-3 max-[480px]:text-[13.5px]"
               aria-pressed={on}
               aria-label={t.long}
               title={t.long}
               onClick={() => onTab(t.id)}
               data-sfx="select"
             >
-              {on && (
-                <motion.span
-                  layoutId="tab-pill"
-                  className="navtab-on absolute inset-0"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                />
-              )}
-              <span className="relative">{t.label}</span>
+              {t.label}
             </button>
           );
         })}

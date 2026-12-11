@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ASSETS } from '../lib/assets';
 import { sfx } from '../lib/sound';
 
@@ -14,9 +14,11 @@ const SLOT_Y = 262; // just under the print slot
 const LIP_Y = 1205; // front edge of the tray: strips tuck in behind it
 const STRIP_W = 320;
 const FLOOR = 1196; // where a strip's bottom lands
-/** The machine's window, between its two side posts: printed strips can be dragged around in here. */
-const WIN_L = 285;
-const WIN_R = 1015;
+/** The machine's inner window (units): a printed strip should look like it sits inside it. */
+const WIN_W = 675;
+const WIN_TOP = 470;
+/** Wide strips land tilted so they can be bigger than the window is wide. */
+const TILT = -16;
 
 const PRINT = 2.4; // seconds to feed one strip
 const DROP = 0.5;
@@ -56,13 +58,20 @@ export function PrinterMachine({
 }) {
   const src = ASSETS.printer[variant];
   const n = Math.min(strips.length, 3);
-  const rest = REST[Math.max(0, n - 1)];
-  // a single strip gets as big as the window allows; two or three share it
-  const stripW = n === 1 ? Math.min(560, (FLOOR - SLOT_Y - 30) * aspect) : STRIP_W;
+  // a single strip fits inside the window (its top stays below the window's top edge);
+  // a wide strip lands tilted, sized so its tilted outline still fits the window
+  const wide = n === 1 && aspect > 1.6;
+  const rad = (Math.abs(TILT) * Math.PI) / 180;
+  const stripW =
+    n > 1
+      ? STRIP_W
+      : wide
+        ? Math.min(660, (WIN_W - 30) / (Math.cos(rad) + Math.sin(rad) / aspect))
+        : Math.min(WIN_W - 80, (FLOOR - WIN_TOP) * aspect);
   const sh = stripW / aspect; // strip height in units
+  const rest = wide ? [{ x: 675, r: TILT }] : REST[Math.max(0, n - 1)];
   const per = PRINT + DROP + GAP;
   const [landed, setLanded] = useState(0);
-  const windowRef = useRef<HTMLDivElement>(null);
 
   // sounds + done, on the same clock as the animation
   useEffect(() => {
@@ -94,18 +103,13 @@ export function PrinterMachine({
 
       {/* strips: hidden above the slot line, so they look like they come out of it */}
       <div className="absolute inset-0" style={{ clipPath: `inset(${pctY(SLOT_Y)} 0 0 0)` }}>
-        <div
-          ref={windowRef}
-          className="pointer-events-none absolute"
-          style={{ left: pctX(WIN_L), right: pctX(UW - WIN_R), top: pctY(Math.min(SLOT_Y + 150, FLOOR - sh - 10)), bottom: pctY(UH - FLOOR - 14) }}
-          aria-hidden="true"
-        />
         {strips.slice(0, n).map((s, i) => {
           const at = 0.4 + i * per;
           const total = PRINT + DROP;
           const startTop = SLOT_Y - sh;
           const outTop = SLOT_Y;
-          const landTop = FLOOR - sh;
+          // a tilted strip rests on its low corner, so lift it to keep that corner in the tray
+          const landTop = FLOOR - sh - (wide ? (stripW / 2) * Math.sin(rad) * 0.85 : 0);
           // feed in little steps like a real printer, then fall and tilt
           const steps = 8;
           const tops: string[] = [];
@@ -125,14 +129,7 @@ export function PrinterMachine({
               src={s}
               alt={`Strip ${i + 1}`}
               draggable={false}
-              drag={landed > i}
-              dragConstraints={windowRef}
-              dragElastic={0}
-              dragMomentum={false}
-              whileDrag={{ scale: 1.03, zIndex: 4, cursor: 'grabbing' }}
-              onDragStart={() => sfx.select()}
-              onDragEnd={() => sfx.land()}
-              className={`absolute ${landed > i ? 'cursor-grab touch-none' : ''}`}
+              className="pointer-events-none absolute"
               style={{
                 width: pctX(stripW),
                 zIndex: i,

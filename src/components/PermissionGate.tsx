@@ -35,8 +35,7 @@ export function PermissionGate({ open, status, error, onAllow, onClose }: Props)
   return (
     <Modal open={open} onClose={onClose} labelledBy="gate-title">
       <div
-        className={`mx-auto mb-4 grid h-20 w-20 place-items-center rounded-full ${isError ? 'bg-ink/10 text-ink-soft' : 'bg-gradient-to-b from-[#ffc3d8] to-[#f9a3c3] text-rose-dark'}`}
-        style={{ boxShadow: 'inset 0 0 0 1.5px rgba(154,62,103,.25), 0 8px 20px rgba(154,62,103,.2)' }}
+        className={`pxbadge mx-auto mb-4 h-20 w-20 ${isError ? 'grayscale' : ''}`}
         aria-hidden="true"
       >
         <PxIcon name="camera" size={34} />
