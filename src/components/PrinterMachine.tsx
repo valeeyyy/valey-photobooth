@@ -45,6 +45,7 @@ export function PrinterMachine({
   strips,
   aspect,
   variant = 'pink',
+  keys,
   onDone,
   className = '',
 }: {
@@ -53,6 +54,8 @@ export function PrinterMachine({
   /** Width / height of a strip image. */
   aspect: number;
   variant?: 'pink' | 'xmas';
+  /** Stable keys, so swapping an image (Heart's line on / off) doesn't print it again. */
+  keys?: string[];
   onDone?: () => void;
   className?: string;
 }) {
@@ -125,7 +128,7 @@ export function PrinterMachine({
           const rots = times.map((tt) => (tt * total <= PRINT ? 0 : rest[i].r));
           return (
             <motion.img
-              key={s}
+              key={keys?.[i] ?? s}
               src={s}
               alt={`Strip ${i + 1}`}
               draggable={false}

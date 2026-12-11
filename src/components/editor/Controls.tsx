@@ -1,7 +1,7 @@
-import { useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { FORMAT_INFO, STAMP_FONTS, type DateStamp, type Format, type StampFont } from '../../lib/compose';
 import { FILTERS, type FilterId } from '../../lib/filters';
-import { CATEGORIES, PAPER_LIST, paperSwatchStyle, type PaperId } from '../../lib/patterns';
+import { PAPER_LIST, paperSwatchStyle, type PaperId } from '../../lib/patterns';
 import { STICKER_KINDS, stickerLabel, stickerUrl, type Sticker, type StickerKind } from '../../lib/stickers';
 import { PxIcon } from '../ui';
 
@@ -111,6 +111,7 @@ export function LayoutPanel({
   onFormat,
   onCorner,
   onStamp,
+  extraToggle,
 }: {
   format: Format;
   corner: number;
@@ -118,9 +119,23 @@ export function LayoutPanel({
   onFormat: (f: Format) => void;
   onCorner: (c: number) => void;
   onStamp: (s: DateStamp) => void;
+  extraToggle?: { label: string; value: boolean; onChange: (v: boolean) => void };
 }) {
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
+      {extraToggle && (
+        <Group label={extraToggle.label}>
+          <Seg
+            label={extraToggle.label}
+            value={extraToggle.value ? 'on' : 'off'}
+            onChange={(v) => extraToggle.onChange(v === 'on')}
+            options={[
+              { id: 'on', label: 'Show' },
+              { id: 'off', label: 'Hide' },
+            ]}
+          />
+        </Group>
+      )}
       <Group label="Canvas">
         <Seg
           label="Canvas"
@@ -175,32 +190,19 @@ export function LayoutPanel({
 }
 
 // --- Swatches -----------------------------------------------------------------
+/** Every frame / background option in one grid of tiles, named underneath like the filters. */
 function Swatches({ value, onChange }: { value: PaperId | null; onChange: (id: PaperId) => void }) {
   return (
-    <div className="space-y-6">
-      {CATEGORIES.map((cat) => (
-        <Group key={cat} label={cat}>
-          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 lg:grid-cols-5">
-            {PAPER_LIST.filter((p) => p.category === cat).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={value === p.id}
-                aria-label={p.label}
-                title={p.label}
-                data-sfx="select"
-                onClick={() => onChange(p.id)}
-                className="pxtile relative aspect-square"
-                style={paperSwatchStyle(p.id)}
-              >
-                {value === p.id && (
-                  <img src="/assets/icons/heart.png" alt="" className="px absolute -right-2 -top-2 w-4 drop-shadow-[1px_1px_0_#fff]" />
-                )}
-              </button>
-            ))}
-          </div>
-        </Group>
-      ))}
+    <div className="grid grid-cols-4 gap-2.5 p-1 sm:grid-cols-6 lg:grid-cols-4">
+      {PAPER_LIST.map((p) => {
+        const on = value === p.id;
+        return (
+          <button key={p.id} type="button" aria-pressed={on} title={p.label} data-sfx="select" onClick={() => onChange(p.id)} className="group text-left">
+            <span data-on={on} className="itile aspect-square" style={paperSwatchStyle(p.id)} />
+            <span className={`mt-1 block truncate text-[12px] ${on ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{p.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -235,59 +237,6 @@ export function FramePanel({
         <p className="text-[13.5px] text-ink-soft">The background shows around the strip on the 4:5 and 9:16 canvases. Pick one in Layout to see it.</p>
       )}
       {target === 'frame' ? <Swatches value={frame} onChange={onFrame} /> : <Swatches value={background} onChange={onBackground} />}
-    </div>
-  );
-}
-
-export function BackgroundPanel({
-  value,
-  customUrl,
-  disabled,
-  onPaper,
-  onUpload,
-  onUseCustom,
-  onClearUpload,
-}: {
-  value: PaperId | null;
-  customUrl: string | null;
-  disabled: boolean;
-  onPaper: (id: PaperId) => void;
-  onUpload: (f: File) => void;
-  onUseCustom: () => void;
-  onClearUpload: () => void;
-}) {
-  const onFile = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (f) onUpload(f);
-    e.target.value = '';
-  };
-  return (
-    <div className={`space-y-6 transition ${disabled ? 'opacity-60' : ''}`}>
-      <Group label="Upload">
-        <div className="flex items-center gap-2">
-          {customUrl && (
-            <button
-              type="button"
-              aria-pressed={value === null}
-              aria-label="Use uploaded image"
-              data-sfx="select"
-              onClick={onUseCustom}
-              className="pxtile h-12 w-12 overflow-hidden"
-              style={{ backgroundImage: `url(${customUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-            />
-          )}
-          <label className="pxchip cursor-pointer px-2 focus-within:outline focus-within:outline-2 focus-within:outline-rose-dark" data-sfx="tap">
-            <input type="file" accept="image/*" className="sr-only" onChange={onFile} />
-            <PxIcon name="image" size={16} /> Image
-          </label>
-          {customUrl && (
-            <button type="button" className="pxicon h-9 w-9" onClick={onClearUpload} aria-label="Remove uploaded image">
-              <PxIcon name="close" size={18} />
-            </button>
-          )}
-        </div>
-      </Group>
-      <Swatches value={value} onChange={onPaper} />
     </div>
   );
 }

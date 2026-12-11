@@ -2,20 +2,20 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useCamera } from '../../hooks/useCamera';
 import { captureFrame, composePair } from '../../lib/capture';
-import type { DateStamp, Format } from '../../lib/compose';
+import type { DateStamp } from '../../lib/compose';
 import { computeLayout, DUO_LAYOUT } from '../../lib/layout';
 import { useRoom, shareLink, type Msg } from '../../lib/room';
 import type { SongHandle } from '../../lib/song';
 import { currentTrack, preloadTrack, type Track } from '../../lib/track';
 import { sfx, unlockAudio } from '../../lib/sound';
 import { stampDate } from '../../lib/util';
-import { Editor } from '../editor/Editor';
+import { Editor, type EditPatch } from '../editor/Editor';
+import { useSharedEdit } from '../editor/useSharedEdit';
 import { PermissionGate } from '../PermissionGate';
-import { PrintOut } from '../PrintOut';
 import { PrinterMachine } from '../PrinterMachine';
 import { CountdownSprite, LiveVideo, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
-import { Toast } from '../ui';
+import { PxIcon, Toast } from '../ui';
 import { canShareFiles, downloadBlob } from '../../lib/export';
 import { Snow } from './xmas';
 
@@ -93,7 +93,7 @@ async function rawStrip(pairs: string[]): Promise<string> {
   g.fillStyle = '#9A3E67';
   g.font = '600 20px "Bricolage Grotesque", sans-serif';
   g.textAlign = 'center';
-  g.fillText('xmas duo ♥', RAW_W / 2, RAW_H - 20);
+  g.fillText('christmas ♥', RAW_W / 2, RAW_H - 20);
   return c.toDataURL('image/jpeg', 0.88);
 }
 
@@ -120,9 +120,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const [mine, setMine] = useState(blank);
   const [theirs, setTheirs] = useState(blank);
   const [photos, setPhotos] = useState<string[]>([]);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   const [raw, setRaw] = useState<string[]>([]);
   const [printed, setPrinted] = useState(false);
-  const [printOut, setPrintOut] = useState<{ strip: string; final: Blob; format: Format } | null>(null);
   const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'rounded' }));
   const [toast, setToast] = useState<string | null>(null);
   const [gate, setGate] = useState(false);
@@ -139,6 +140,9 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const begin = useRef<() => void>(() => undefined);
+  const openEditorRef = useRef<(send: boolean) => void>(() => undefined);
+  const againRef = useRef<(send: boolean) => void>(() => undefined);
+  const receiveEdit = useRef<(p: EditPatch) => void>(() => undefined);
 
   const onMessage = useCallback((m: Msg) => {
     if (m.t === 'phase') setRemotePhase(String(m.p));
@@ -151,7 +155,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
         n[i] = data;
         return n;
       });
-    } else if (m.t === 'full') setToast('That booth already has two people');
+    } else if (m.t === 'edit-open') openEditorRef.current(false);
+    else if (m.t === 'again') againRef.current(false);
+    else if (m.t === 'edit' && m.patch && typeof m.patch === 'object') receiveEdit.current(m.patch as EditPatch);
+    else if (m.t === 'full') setToast('That booth already has two people');
   }, []);
 
   const room = useRoom({
@@ -167,6 +174,8 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const me = room.role === 'host' ? 'l' : 'r';
   const guest = room.role === 'guest';
   const connected = room.status === 'connected';
+  const edit = useSharedEdit(room.send);
+  receiveEdit.current = edit.receive;
 
   useEffect(() => {
     room.send({ t: 'phase', p: phase });
@@ -312,7 +321,6 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     setPhotos(pairs);
     setRaw(await Promise.all([0, 1].map((s) => rawStrip(pairs.slice(s * PER, s * PER + PER)))));
     setPrinted(false);
-    setPrintOut(null);
     setPhase('printing');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
@@ -327,8 +335,19 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     return () => clearTimeout(t);
   }, [phase, theirs, connected, finish]);
 
+  /** Both of you open the editor together and edit the same strips live. */
+  openEditorRef.current = (send) => {
+    if (!photosRef.current.length) return;
+    if (send) room.send({ t: 'edit-open' });
+    setPhase('editor');
+  };
+  againRef.current = (send) => {
+    if (send && connected) room.send({ t: 'again' });
+    edit.reset();
+    void backToStage();
+  };
+
   const backToStage = async () => {
-    setPrintOut(null);
     setPhotos([]);
     setMine(blank());
     setTheirs(blank());
@@ -370,10 +389,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     ims.forEach((im, i) => g.drawImage(im, gap + i * (RAW_W + gap), gap));
     return new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png'));
   };
-  const saveStrips = async () => downloadBlob(await stripsBlob(), `xmas-duo-${Date.now()}.png`);
+  const saveStrips = async () => downloadBlob(await stripsBlob(), `christmas-${Date.now()}.png`);
   const shareStrips = async () => {
     const blob = await stripsBlob();
-    const file = new File([blob], 'xmas-duo.png', { type: 'image/png' });
+    const file = new File([blob], 'christmas.png', { type: 'image/png' });
     if (canShareFiles()) {
       try {
         await navigator.share({ files: [file], text: 'our christmas strips ♥' });
@@ -382,45 +401,23 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
         return;
       }
     }
-    downloadBlob(blob, `xmas-duo-${Date.now()}.png`);
+    downloadBlob(blob, `christmas-${Date.now()}.png`);
     setToast('Saved: share it from your photos');
-  };
-  const startOwn = () => {
-    leave();
-    const u = new URL(location.href);
-    u.searchParams.delete('room');
-    history.replaceState(null, '', u);
   };
 
   if (phase === 'editor') {
     return (
-      <>
-        <Editor
-          photos={photos}
-          layout={layout}
-          stamp={stamp}
-          onStamp={setStamp}
-          onStartOver={() => void backToStage()}
-          onPrint={setPrintOut}
-          initialFrame="xmas-gingham"
-          initialBackground="scene-christmas"
-          panel="xmas"
-        />
-        <AnimatePresence>
-          {printOut && (
-            <PrintOut
-              key={printOut.strip}
-              strip={printOut.strip}
-              aspect={layout.w / layout.h}
-              final={printOut.final}
-              filename={`xmas-duo-${Date.now()}.png`}
-              onBack={() => setPrintOut(null)}
-              onNew={() => void backToStage()}
-              newLabel={connected ? 'Again together' : 'New booth'}
-            />
-          )}
-        </AnimatePresence>
-      </>
+      <Editor
+        photos={photos}
+        layout={layout}
+        stamp={stamp}
+        onStamp={setStamp}
+        onStartOver={() => againRef.current(true)}
+        initialFrame="xmas-gingham"
+        initialBackground="scene-christmas"
+        panel="xmas"
+        shared={connected ? edit.shared : undefined}
+      />
     );
   }
 
@@ -512,7 +509,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark">xmas duo</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark">christmas</span>
           <AnimatePresence mode="wait">
             <motion.h1
               key={view}
@@ -557,28 +554,19 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
             )}
             {view === 'together' && !canStart && <p className="text-[14px] text-ink-soft">your other half is still getting ready…</p>}
             {view === 'printed' && (
-              <div className="flex w-full flex-col gap-3">
-                <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => setPhase('editor')}>
+              <div className="flex w-full flex-col items-center gap-5">
+                <button type="button" className="pxbtn pxbtn-lg w-full max-w-[320px]" onClick={() => openEditorRef.current(true)}>
                   Decorate them
                 </button>
-                <div className="grid grid-cols-2 gap-3">
-                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void shareStrips()}>
-                    Share
+                <div className="flex items-center justify-center gap-4">
+                  <button type="button" className="pxicon" onClick={() => void saveStrips()} aria-label="Download" title="Download">
+                    <PxIcon name="download" size={21} />
                   </button>
-                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void saveStrips()}>
-                    Save
+                  <button type="button" className="pxicon" onClick={() => void shareStrips()} aria-label="Share" title="Share">
+                    <PxIcon name="share" size={21} />
                   </button>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-3 border-t border-dashed border-rose/40 pt-3 text-[15px] font-bold text-rose-dark">
-                  {connected ? (
-                    <button type="button" className="underline-offset-4 hover:underline" onClick={() => void backToStage()}>
-                      ↺ Go again together
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                  <button type="button" className="underline-offset-4 hover:underline" onClick={startOwn}>
-                    Start your own →
+                  <button type="button" className="pxicon" onClick={() => againRef.current(true)} aria-label="Take new photos" title="Take new photos">
+                    <PxIcon name="retake" size={21} />
                   </button>
                 </div>
               </div>

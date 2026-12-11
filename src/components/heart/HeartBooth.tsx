@@ -2,17 +2,21 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCamera } from '../../hooks/useCamera';
 import { captureFrame, composePair } from '../../lib/capture';
-import type { DateStamp, Format } from '../../lib/compose';
+import type { DateStamp } from '../../lib/compose';
+import type { StripLayout } from '../../lib/layout';
+import type { EditPatch } from '../editor/Editor';
 import { computeLayout, HEART_LAYOUT } from '../../lib/layout';
 import { useRoom, shareLink, type Msg, type RoomStatus } from '../../lib/room';
 import { sfx, unlockAudio } from '../../lib/sound';
 import { stampDate } from '../../lib/util';
 import { Editor } from '../editor/Editor';
+import { useSharedEdit } from '../editor/useSharedEdit';
+import { PrinterMachine } from '../PrinterMachine';
+import { canShareFiles, downloadBlob } from '../../lib/export';
 import { PermissionGate } from '../PermissionGate';
-import { PrintOut } from '../PrintOut';
 import { LiveVideo, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
-import { Toast } from '../ui';
+import { PxIcon, Toast } from '../ui';
 
 const CELLS = 9;
 export const PINK = '#FFAFCC';
@@ -62,7 +66,11 @@ const STATUS: Record<RoomStatus, string> = {
   error: 'couldn’t connect · check your connection',
 };
 
-type Phase = 'intro' | 'board' | 'shoot' | 'editor';
+type Phase = 'intro' | 'board' | 'shoot' | 'result' | 'printing' | 'printed' | 'editor';
+/** The finished heart, with and without the heart line: 9 square photos and the printed sheet. */
+type Made = { on: { pairs: string[]; sheet: string }; off: { pairs: string[]; sheet: string } };
+/** Seconds the finished board stays still before it goes to the printer, like Classic. */
+const RESULT_PAUSE = 2.2;
 const blank = () => Array<string | null>(CELLS).fill(null);
 /** Turn k: square k / 2, pink (host) first, then yellow (their lover). */
 const turnOf = (k: number) => ({ cell: Math.floor(k / 2), side: (k % 2 ? 'r' : 'l') as 'l' | 'r' });
@@ -79,14 +87,18 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const [progress, setProgress] = useState(0);
   const [flash, setFlash] = useState<{ k: number; cell: number; side: 'l' | 'r' } | null>(null);
   const [videoReady, setVideoReady] = useState(false);
-  const [line, setLine] = useState(false);
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [printOut, setPrintOut] = useState<{ strip: string; final: Blob; format: Format } | null>(null);
+  const [line, setLine] = useState(true);
+  const [made, setMade] = useState<Made | null>(null);
+  const madeRef = useRef(made);
+  madeRef.current = made;
   const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'rounded' }));
   const [toast, setToast] = useState<string | null>(null);
   const [gate, setGate] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const step = useRef<(k: number, st: Stage, send: boolean) => void>(() => undefined);
+  const openEditorRef = useRef<(send: boolean) => void>(() => undefined);
+  const againRef = useRef<(send: boolean) => void>(() => undefined);
+  const receiveEdit = useRef<(p: EditPatch) => void>(() => undefined);
 
   const onMessage = useCallback((m: Msg) => {
     if (m.t === 'half' && typeof m.i === 'number' && m.i >= 0 && m.i < CELLS) {
@@ -99,6 +111,10 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         return n;
       });
     } else if (m.t === 'step' && typeof m.k === 'number') step.current(m.k, m.st === 'review' ? 'review' : 'shoot', false);
+    else if (m.t === 'line') setLine(!!m.v);
+    else if (m.t === 'edit-open') openEditorRef.current(false);
+    else if (m.t === 'again') againRef.current(false);
+    else if (m.t === 'edit' && m.patch && typeof m.patch === 'object') receiveEdit.current(m.patch as EditPatch);
     else if (m.t === 'full') setToast('That booth already has two people');
   }, []);
 
@@ -126,8 +142,12 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const theirCount = theirs.filter(Boolean).length;
   const allDone = myCount === CELLS && theirCount === CELLS;
   const shooting = phase === 'shoot';
+  const edit = useSharedEdit(room.send);
+  receiveEdit.current = edit.receive;
 
   useEffect(() => setVeil(phase === 'intro' ? 0.2 : phase === 'editor' ? 0.6 : 0.3), [phase, setVeil]);
+  const layout = useMemo(() => computeLayout(HEART_LAYOUT), []);
+  const busyPhase = phase === 'intro' || phase === 'shoot' || phase === 'result' || phase === 'printing';
 
   const leave = useCallback(() => {
     room.close();
@@ -140,7 +160,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
   useEffect(() => {
-    setHome(phase === 'intro' || phase === 'shoot' ? undefined : () => leaveRef.current());
+    setHome(busyPhase ? undefined : () => leaveRef.current());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, setHome]);
 
@@ -204,9 +224,11 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   step.current = (k, st, send) => {
     if (send) room.send({ t: 'step', k, st });
     if (k >= TURNS) {
+      // all in: the board stays still for a moment, then the heart is printed
       sfx.chime();
       camera.stop();
-      setPhase('board');
+      setMade(null);
+      setPhase('result');
       return;
     }
     if (k === 0 && st === 'shoot' && phaseRef.current !== 'shoot') {
@@ -277,25 +299,62 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shooting, stepKey]);
 
-  // ---- the finished grid ----
-  const makePhoto = async () => {
-    const W = 960;
-    const H = 960;
-    const pairs = await Promise.all(
-      left.map((l, i) =>
-        composePair(l, right[i], W, H, [PINK, YELLOW], line ? (ctx) => drawHeartCell(ctx, i, W, H) : undefined),
-      ),
-    );
-    camera.stop();
-    setPhotos(pairs);
-    setPrintOut(null);
+  // ---- the finished heart ----
+  useEffect(() => {
+    if (phase !== 'result') return;
+    let alive = true;
+    const t0 = performance.now();
+    let t = 0;
+    void (async () => {
+      const m = await makeHeart(left, right, layout);
+      if (!alive) return;
+      setMade(m);
+      t = window.setTimeout(() => alive && setPhase('printing'), Math.max(0, RESULT_PAUSE * 1000 - (performance.now() - t0)));
+    })();
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  const toggleLine = (v: boolean) => {
+    setLine(v);
+    room.send({ t: 'line', v });
+  };
+
+  /** Both of you open the editor together, on the same photos, and edit live. */
+  openEditorRef.current = (send) => {
+    if (!madeRef.current) return;
+    if (send) room.send({ t: 'edit-open' });
     setPhase('editor');
   };
 
-  const again = () => {
-    void startCamera();
+  againRef.current = (send) => {
+    if (send) room.send({ t: 'again' });
+    edit.reset();
+    setMade(null);
     setLeft(blank());
     setRight(blank());
+    setPhase('board');
+    void startCamera();
+  };
+
+  const sheetBlob = async () => (await fetch((line ? made!.on : made!.off).sheet)).blob();
+  const saveSheet = async () => downloadBlob(await sheetBlob(), `heart-booth-${Date.now()}.jpg`);
+  const shareSheet = async () => {
+    const blob = await sheetBlob();
+    const file = new File([blob], 'heart-booth.jpg', { type: 'image/jpeg' });
+    if (canShareFiles()) {
+      try {
+        await navigator.share({ files: [file], text: 'our heart ♥' });
+      } catch {
+        /* cancelled */
+      }
+      return;
+    }
+    downloadBlob(blob, `heart-booth-${Date.now()}.jpg`);
+    setToast('Saved: share it from your photos');
   };
 
   const copy = async () => {
@@ -303,27 +362,18 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
     if (msg) setToast(msg);
   };
 
-  const layout = useMemo(() => computeLayout(HEART_LAYOUT), []);
-
-  if (phase === 'editor') {
+  if (phase === 'editor' && made) {
     return (
-      <>
-        <Editor photos={photos} layout={layout} stamp={stamp} onStamp={setStamp} onStartOver={() => setPhase('board')} onPrint={setPrintOut} initialBackground="scene-valentine" />
-        <AnimatePresence>
-          {printOut && (
-            <PrintOut
-              key={printOut.strip}
-              strip={printOut.strip}
-              aspect={layout.w / layout.h}
-              final={printOut.final}
-              filename={`heart-booth-${Date.now()}.png`}
-              onBack={() => setPrintOut(null)}
-              onNew={() => leaveRef.current()}
-              newLabel="New heart"
-            />
-          )}
-        </AnimatePresence>
-      </>
+      <Editor
+        photos={(line ? made.on : made.off).pairs}
+        layout={layout}
+        stamp={stamp}
+        onStamp={setStamp}
+        onStartOver={() => againRef.current(true)}
+        initialBackground="scene-valentine"
+        shared={connected ? edit.shared : undefined}
+        extraToggle={{ label: 'Heart line', value: line, onChange: toggleLine }}
+      />
     );
   }
 
@@ -363,9 +413,15 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
       : stage === 'shoot'
         ? 'Your lover is posing, watch them in their half. You’re next.'
         : 'Your lover is checking their photo…';
-  } else if (allDone) {
+  } else if (phase === 'result') {
+    title = ['all nine', 'squares in'];
+    sub = 'Hold still… your heart is going to the printer.';
+  } else if (phase === 'printing') {
+    title = ['printing', 'your heart'];
+    sub = 'Hot off the machine…';
+  } else if (phase === 'printed') {
     title = ['your heart', 'is ready'];
-    sub = 'Both halves are in. Turn the heart line on or off, then make it yours in the editor.';
+    sub = 'Nine squares, two of you, one heart. Decorate it together (every change shows up live for both of you), or download it just as it is.';
   } else {
     title = ['our', 'heart'];
     sub = connected
@@ -424,7 +480,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
             </div>
           )}
 
-          {phase !== 'intro' && !shooting && (
+          {phase === 'board' && (
             <div className="mt-4 flex items-center gap-4 text-[15px] font-bold text-ink">
               <span className="flex items-center gap-2">
                 <i className="inline-block h-4 w-4 rounded-[4px]" style={{ background: me === 'l' ? PINK : YELLOW, boxShadow: '0 0 0 1.5px #9A3E67' }} /> you {myCount}/9
@@ -454,28 +510,41 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
               </button>
             )}
 
+            {phase === 'printed' && made && (
+              <div className="flex w-full flex-col items-center gap-5">
+                <div className="flex w-full items-center gap-3">
+                  <span className="text-[13px] font-bold uppercase tracking-wider text-rose-dark">Heart line</span>
+                  <div className="flex flex-1 gap-2" role="radiogroup" aria-label="Heart line">
+                    {([true, false] as const).map((v) => (
+                      <button key={String(v)} type="button" role="radio" aria-checked={line === v} className="pxchip h-10 flex-1" onClick={() => toggleLine(v)} data-sfx="select">
+                        {v ? 'Show' : 'Hide'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button type="button" className="pxbtn pxbtn-lg w-full max-w-[320px]" onClick={() => openEditorRef.current(true)}>
+                  Decorate it
+                </button>
+                <div className="flex items-center justify-center gap-4">
+                  <button type="button" className="pxicon" onClick={() => void saveSheet()} aria-label="Download" title="Download">
+                    <PxIcon name="download" size={21} />
+                  </button>
+                  <button type="button" className="pxicon" onClick={() => void shareSheet()} aria-label="Share" title="Share">
+                    <PxIcon name="share" size={21} />
+                  </button>
+                  <button type="button" className="pxicon" onClick={() => againRef.current(true)} aria-label="Take new photos" title="Take new photos" disabled={!connected}>
+                    <PxIcon name="retake" size={21} />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {phase === 'board' && (
               <>
-                {allDone ? (
-                  <>
-                    <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => void makePhoto()}>
-                      Edit our photo
-                    </button>
-                    <button type="button" className="pxchip w-full" aria-pressed={line} onClick={() => setLine((v) => !v)} data-sfx="select">
-                      Heart line on the photo: {line ? 'On' : 'Off'}
-                    </button>
-                    {!guest && connected && (
-                      <button type="button" className="pxlink self-start px-0" onClick={again}>
-                        Take them again
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  !guest && (
-                    <button type="button" className="pxbtn pxbtn-lg w-full" onClick={startTogether} disabled={!connected || !videoReady} data-sfx="none">
-                      Start together
-                    </button>
-                  )
+                {!guest && (
+                  <button type="button" className="pxbtn pxbtn-lg w-full" onClick={startTogether} disabled={!connected || !videoReady} data-sfx="none">
+                    Start together
+                  </button>
                 )}
                 {room.role === 'host' && room.link && !connected && (
                   <div className="rounded-2xl bg-blush/50 p-3">
@@ -485,7 +554,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
                     <p className="mt-2 break-all text-[13px] text-ink-soft">{room.link}</p>
                   </div>
                 )}
-                {!camOn && !allDone && (
+                {!camOn && (
                   <button type="button" className="pxlink self-start px-0" onClick={() => void startCamera()}>
                     Turn on my camera
                   </button>
@@ -497,7 +566,20 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
           </div>
         </motion.div>
 
-        {/* right: the board, where the photos are taken */}
+        {/* right: the board where the photos are taken, then the machine printing the heart */}
+        {(phase === 'printing' || phase === 'printed') && made ? (
+          <div className="flex flex-1 items-center justify-center">
+            <motion.div className="w-full max-w-[min(680px,calc((100dvh-120px)*0.944))]" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
+              <PrinterMachine
+                strips={[(line ? made.on : made.off).sheet]}
+                keys={['heart']}
+                aspect={layout.w / layout.h}
+                variant="pink"
+                onDone={() => setPhase('printed')}
+              />
+            </motion.div>
+          </div>
+        ) : (
         <motion.div className="relative flex flex-1 items-center justify-center" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
           <div className="relative rounded-[18px] bg-white p-2 shadow-[0_0_0_2px_#6B2747,10px_12px_0_rgba(107,39,71,.16)]" style={{ width: boardW }}>
             <Board
@@ -520,6 +602,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
             />
           </div>
         </motion.div>
+        )}
       </div>
 
       <PermissionGate open={gate} status={camera.status} error={camera.error} onAllow={() => void startCamera()} onClose={() => setGate(false)} />
@@ -627,4 +710,43 @@ function drawHeartCell(ctx: CanvasRenderingContext2D, i: number, W: number, H: n
   ctx.shadowOffsetY = 0.6;
   ctx.stroke(new Path2D(HEART_PATH));
   ctx.restore();
+}
+
+/** The finished heart, both with and without the heart line: each square's photo and the printed sheet. */
+async function makeHeart(left: (string | null)[], right: (string | null)[], layout: StripLayout): Promise<Made> {
+  const W = 960;
+  const H = 960;
+  const build = async (withLine: boolean) => {
+    const pairs = await Promise.all(
+      left.map((l, i) => composePair(l, right[i], W, H, [PINK, YELLOW], withLine ? (ctx) => drawHeartCell(ctx, i, W, H) : undefined)),
+    );
+    return { pairs, sheet: await heartSheet(layout, pairs) };
+  };
+  const [on, off] = await Promise.all([build(true), build(false)]);
+  return { on, off };
+}
+
+/** The plain sheet that comes out of the machine: cream paper, the nine squares touching. */
+async function heartSheet(layout: StripLayout, pairs: string[]): Promise<string> {
+  const c = document.createElement('canvas');
+  c.width = layout.w;
+  c.height = layout.h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#FFF6EA';
+  g.fillRect(0, 0, c.width, c.height);
+  const imgs = await Promise.all(
+    pairs.map(
+      (src) =>
+        new Promise<HTMLImageElement>((ok) => {
+          const im = new Image();
+          im.onload = () => ok(im);
+          im.onerror = () => ok(im);
+          im.src = src;
+        }),
+    ),
+  );
+  layout.slots.forEach((r, i) => {
+    if (imgs[i]?.naturalWidth) g.drawImage(imgs[i], r.x, r.y, r.w, r.h);
+  });
+  return c.toDataURL('image/jpeg', 0.9);
 }

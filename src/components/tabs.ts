@@ -2,7 +2,7 @@ export type TabId = 'classic' | 'live' | 'heart';
 
 export const TABS: { id: TabId; label: string; long: string }[] = [
   { id: 'classic', label: 'Classic', long: 'Classic photobooth' },
-  { id: 'live', label: 'Xmas duo', long: 'Live Christmas duo booth' },
+  { id: 'live', label: 'Christmas', long: 'Live Christmas booth for two' },
   { id: 'heart', label: 'Heart', long: 'Heart 3×3 booth for lovers' },
 ];
 

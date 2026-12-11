@@ -1,5 +1,5 @@
 /**
- * The song the Xmas duo booth poses to.
+ * The song the Christmas booth poses to.
  *
  * Bring your own song: put an audio file at public/audio/xmas-song.mp3 and
  * fill in `CUSTOM_SONG` below with your own lyric lines and when each line
@@ -15,7 +15,7 @@ import { isMuted } from './sound';
 export const CUSTOM_SONG = {
   src: '/audio/xmas-song.mp3',
   /** Seconds into the file where the first lyric line starts. */
-  offset: 72,
+  offset: 69,
   /** Seconds after the last photo before the song fades out. */
   tail: 0.2,
   /** 8 lines: your lyric text, and the second (after `offset`) the line ends. Default: one line every 2 bars (~107 BPM). */

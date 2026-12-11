@@ -20,7 +20,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'stickers', label: 'Stickers', icon: '/assets/icons2/sticker.png' },
 ];
 
-type Bg = { kind: 'paper'; id: PaperId } | { kind: 'image' };
+export type Bg = { kind: 'paper'; id: PaperId } | { kind: 'image' };
 
 interface Props {
   photos: string[];
@@ -28,21 +28,42 @@ interface Props {
   stamp: DateStamp;
   onStamp: (s: DateStamp) => void;
   onStartOver: () => void;
-  /** When set, the main button prints the strip out of the machine instead of downloading. */
-  onPrint?: (out: { strip: string; final: Blob; format: Format }) => void;
   initialFrame?: PaperId;
   initialBackground?: PaperId;
   /** The illustrated frame around the edit panel: the original one, or the Christmas one. */
   panel?: 'default' | 'xmas';
+  /** Editing together: every change goes to the other person, and theirs come in here. */
+  shared?: SharedEdit;
+  /** An extra on/off option for this booth, shown at the top of the Layout tab (Heart's heart line). */
+  extraToggle?: { label: string; value: boolean; onChange: (v: boolean) => void };
+}
+
+/** What two people editing together keep in sync (the open tab and selection stay your own). */
+export interface EditState {
+  format: Format;
+  corner: number;
+  frame: PaperId;
+  bg: Bg;
+  filterId: FilterId;
+  intensity: number;
+  stickers: Sticker[];
+  stamp: DateStamp;
+}
+export type EditPatch = Partial<EditState>;
+export interface SharedEdit {
+  send: (patch: EditPatch) => void;
+  /** The latest change from the other person, plus everything they changed since the editor opened. */
+  incoming: { seq: number; patch: EditPatch; all: EditPatch } | null;
 }
 
 /** Panel frame images and where their decorated top and bottom end (in image pixels). */
 const PANELS = {
-  default: { src: '/assets/ui2/panel.webp', w: 978, top: 260, bottom: 200, padTop: 150, padX: 56, padBottom: 56 },
-  xmas: { src: '/assets/ui2/panel-xmas.webp', w: 905, top: 320, bottom: 240, padTop: 172, padX: 58, padBottom: 58 },
+  default: { src: '/assets/ui2/panel.webp', w: 978, top: 260, bottom: 200, padTop: 150, padX: 56, padBottom: 92 },
+  xmas: { src: '/assets/ui2/panel-xmas.webp', w: 905, top: 320, bottom: 240, padTop: 172, padX: 58, padBottom: 100 },
 } as const;
 
-let stickerSeq = 0;
+/** Sticker ids are random, so two people adding stickers at once never clash. */
+const stickerId = () => `st-${Math.random().toString(36).slice(2, 9)}`;
 
 /** The strip editor keeps its original pixel look. */
 export function Editor(props: Props) {
@@ -53,7 +74,7 @@ export function Editor(props: Props) {
   );
 }
 
-function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, initialFrame, initialBackground, panel = 'default' }: Props) {
+function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame, initialBackground, panel = 'default', shared, extraToggle }: Props) {
   // the frame image scales with the panel's width, so its bow and corners keep their shape
   const panelRef = useRef<HTMLElement>(null);
   const [panelW, setPanelW] = useState(380);
@@ -81,7 +102,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
   const [images, setImages] = useState<HTMLImageElement[] | null>(null);
   const [stickerImages, setStickerImages] = useState<Record<StickerKind, HTMLImageElement> | null>(null);
   const [fontsVersion, setFontsVersion] = useState(0);
-  const [busy, setBusy] = useState<null | 'download' | 'share' | 'print'>(null);
+  const [busy, setBusy] = useState<null | 'download' | 'share'>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
@@ -161,7 +182,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
     const size = Math.round(Math.min(layout.photoW, layout.photoH) * 0.36);
     const img = stickerImages?.[kind];
     const s: Sticker = {
-      id: `st-${++stickerSeq}`,
+      id: stickerId(),
       kind,
       aspect: img && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1,
       x: slot.x + slot.w * (n % 2 ? 0.78 : 0.24),
@@ -212,19 +233,58 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
     }
   };
 
-  const doPrint = async () => {
-    if (!ready || busy || !onPrint) return;
-    setBusy('print');
-    try {
-      const [strip, final] = await Promise.all([renderPng('strip', renderOpts), renderPng(format, renderOpts)]);
-      onPrint({ strip: URL.createObjectURL(strip), final, format });
-    } catch {
-      setToast('Printing failed, try again');
-      sfx.error();
-    } finally {
-      setBusy(null);
-    }
-  };
+  // ---- editing together ----
+  const liveState: EditState = { format, corner, frame, bg, filterId, intensity, stickers, stamp };
+  const liveRef = useRef(liveState);
+  liveRef.current = liveState;
+  /** The last value of each field both sides agree on, so nothing is sent back and forth twice. */
+  const synced = useRef<Record<string, string> | null>(null);
+  if (!synced.current) synced.current = Object.fromEntries(Object.entries(liveState).map(([key, v]) => [key, JSON.stringify(v)]));
+  const sendTimer = useRef(0);
+  const sendRef = useRef(shared?.send);
+  sendRef.current = shared?.send;
+  useEffect(() => {
+    if (!sendRef.current || sendTimer.current) return;
+    // a few changes a second at most (dragging a sticker changes it on every frame)
+    sendTimer.current = window.setTimeout(() => {
+      sendTimer.current = 0;
+      const patch: Record<string, unknown> = {};
+      for (const [key, v] of Object.entries(liveRef.current)) {
+        const j = JSON.stringify(v);
+        if (synced.current![key] !== j) {
+          synced.current![key] = j;
+          patch[key] = v;
+        }
+      }
+      if (Object.keys(patch).length) sendRef.current?.(patch as EditPatch);
+    }, 60);
+  }, [format, corner, frame, bg, filterId, intensity, stickers, stamp]);
+  useEffect(
+    () => () => {
+      clearTimeout(sendTimer.current);
+      sendTimer.current = 0;
+    },
+    [],
+  );
+
+  const appliedSeq = useRef(-1);
+  const incoming = shared?.incoming;
+  useEffect(() => {
+    if (!incoming || incoming.seq === appliedSeq.current) return;
+    // the first time, catch up on everything; after that, just the newest change
+    const p = appliedSeq.current < 0 ? incoming.all : incoming.patch;
+    appliedSeq.current = incoming.seq;
+    for (const [key, v] of Object.entries(p)) synced.current![key] = JSON.stringify(v);
+    if (p.format) setFormat(p.format);
+    if (p.corner !== undefined) setCorner(p.corner);
+    if (p.frame) setFrame(p.frame);
+    if (p.bg) setBg(p.bg);
+    if (p.filterId) setFilterId(p.filterId);
+    if (p.intensity !== undefined) setIntensity(p.intensity);
+    if (p.stickers) setStickers(p.stickers);
+    if (p.stamp) onStamp(p.stamp);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   useEffect(() => {
     if (!toast) return;
@@ -249,6 +309,11 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
     <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-10 lg:pb-6">
       {/* Preview — on phones it fills the space above the bottom sheet */}
       <div className="relative h-[calc(54dvh-64px)] min-h-[240px] lg:h-[calc(100dvh-96px)]">
+        {shared && (
+          <span className="absolute left-3 top-2 z-10 inline-flex items-center gap-1.5 rounded-full bg-paper/90 px-3 py-1 text-[12.5px] font-semibold text-rose-dark shadow-sm sm:left-6">
+            <i className="h-2 w-2 animate-pulse rounded-full bg-[#e795b4]" aria-hidden="true" /> editing live together
+          </span>
+        )}
         <div className="absolute inset-2 sm:inset-6">
           {ready ? (
             <PreviewCanvas
@@ -299,9 +364,9 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
               onClick={() => setTab(t.id)}
               data-sfx="select"
               title={t.label}
-              className={`pxchip h-11 shrink-0 whitespace-nowrap px-1 text-[14px] ${tab === t.id ? 'flex-[2]' : 'flex-1'}`}
+              className={`pxchip h-10 shrink-0 whitespace-nowrap px-1 text-[13.5px] ${tab === t.id ? 'flex-[2]' : 'flex-1'}`}
             >
-              <img src={t.icon} alt="" aria-hidden="true" draggable={false} className="h-6 w-6 shrink-0" />
+              <img src={t.icon} alt="" aria-hidden="true" draggable={false} className="h-[22px] w-[22px] shrink-0" />
               <span className={tab === t.id ? 'max-[360px]:sr-only' : 'sr-only'}>{t.label}</span>
             </button>
           ))}
@@ -309,7 +374,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
 
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 pb-3 pt-3">
           {tab === 'layout' && (
-            <LayoutPanel format={format} corner={corner} stamp={stamp} onFormat={setFormat} onCorner={setCorner} onStamp={onStamp} />
+            <LayoutPanel format={format} corner={corner} stamp={stamp} onFormat={setFormat} onCorner={setCorner} onStamp={onStamp} extraToggle={extraToggle} />
           )}
           {tab === 'frame' && (
             <FramePanel
@@ -345,19 +410,12 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
           )}
         </div>
 
-        {/* one row of round icons, like Classic's finished strip; the main action is pink */}
+        {/* one row of round icons, the same on every booth; download is the main one */}
         <LineIcons>
-          <div className="flex items-center justify-center gap-3 border-t-2 border-dashed border-[#efc6d3] pt-3">
-            {onPrint && (
-              <button type="button" className="pxicon pxicon-main h-[50px] w-[50px]" onClick={doPrint} disabled={!ready || !!busy} aria-busy={busy === 'print'} aria-label="Print it" title="Print it" data-sfx="none">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M7 9V4.5h10V9M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17M7 14h10v6H7zM16.5 11.5h.01" />
-                </svg>
-              </button>
-            )}
+          <div className="mt-2 flex items-center justify-center gap-3 border-t-2 border-dashed border-[#efc6d3] pt-3.5">
             <button
               type="button"
-              className={`pxicon h-[50px] w-[50px] ${onPrint ? '' : 'pxicon-main'}`}
+              className="pxicon pxicon-main"
               onClick={() => doExport('download')}
               disabled={!ready || !!busy}
               aria-busy={busy === 'download'}
@@ -365,13 +423,13 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
               title="Download"
               data-sfx="none"
             >
-              <PxIcon name="download" size={20} />
+              <PxIcon name="download" size={19} />
             </button>
-            <button type="button" className="pxicon h-[50px] w-[50px]" onClick={() => doExport('share')} disabled={!ready || !!busy} aria-label="Share" title="Share">
-              <PxIcon name="share" size={20} />
+            <button type="button" className="pxicon" onClick={() => doExport('share')} disabled={!ready || !!busy} aria-label="Share" title="Share">
+              <PxIcon name="share" size={19} />
             </button>
-            <button type="button" className="pxicon h-[50px] w-[50px]" onClick={() => setConfirmReset(true)} aria-label="Start over" title="Start over">
-              <PxIcon name="retake" size={20} />
+            <button type="button" className="pxicon" onClick={() => setConfirmReset(true)} aria-label="Start over" title="Start over">
+              <PxIcon name="retake" size={19} />
             </button>
           </div>
         </LineIcons>

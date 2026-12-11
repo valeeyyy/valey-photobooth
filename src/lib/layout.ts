@@ -69,10 +69,10 @@ export function computeLayout(config: LayoutConfig): StripLayout {
       slots.push({ x: PAD + col * (pw + between), y: PAD + (i % 4) * (ph + g), w: pw, h: ph });
     }
   } else if (config.shape === 'grid3') {
-    // 3 × 3 of square photos (heart booth)
+    // 3 × 3 of square photos (heart booth), touching, so the heart reads as one shape
     pw = 400;
     ph = 400;
-    const g = 14;
+    const g = 0;
     w = PAD * 2 + pw * 3 + g * 2;
     h = PAD + ph * 3 + g * 2 + BOTTOM;
     for (let i = 0; i < 9; i++) {

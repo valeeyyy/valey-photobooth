@@ -463,6 +463,20 @@
     }
   }
 
+  /* the edit panel is tighter: smaller chips and round buttons */
+  .pixel-ui .pxchip {
+    height: 38px;
+    padding: 0 0.85rem;
+    font-size: 14px;
+  }
+  .pixel-ui .pxicon {
+    width: 44px;
+    height: 44px;
+  }
+  .pixel-ui .pxinput {
+    height: 38px;
+  }
+
   /* square containers for stickers and filters, all the same size */
   .itile {
     position: relative;
