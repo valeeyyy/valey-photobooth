@@ -266,6 +266,74 @@
     filter: drop-shadow(0 10px 24px rgba(107, 39, 71, 0.18));
   }
 
+  /* --- Classic tab: soft pastel buttons ---------------------------------- */
+  .classic-ui .pxbtn {
+    background: linear-gradient(180deg, #fff0f5 0%, #ffd0e0 100%);
+    color: #6b2747;
+    font-weight: 650;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(176, 85, 125, 0.42),
+      inset 0 2px 0 rgba(255, 255, 255, 0.9),
+      0 3px 0 #f2b3c9,
+      0 12px 22px -12px rgba(201, 92, 138, 0.7);
+  }
+  .classic-ui .pxbtn::before {
+    display: none;
+  }
+  .classic-ui .pxbtn:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffe6ef 0%, #ffbfd5 100%);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(176, 85, 125, 0.55),
+      inset 0 2px 0 rgba(255, 255, 255, 0.9),
+      0 4px 0 #eda2bd,
+      0 16px 26px -12px rgba(201, 92, 138, 0.75);
+  }
+  .classic-ui .pxbtn:active:not(:disabled) {
+    box-shadow:
+      inset 0 0 0 1.5px rgba(176, 85, 125, 0.55),
+      inset 0 2px 5px rgba(176, 85, 125, 0.25),
+      0 1px 0 #eda2bd;
+  }
+  .classic-ui .pxbtn-soft {
+    background: #fffaf6;
+    color: #8a3a5e;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(176, 85, 125, 0.25),
+      0 3px 0 #f3dbe3,
+      0 10px 20px -14px rgba(154, 62, 103, 0.5);
+  }
+  .classic-ui .pxbtn-soft:hover:not(:disabled) {
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(176, 85, 125, 0.45),
+      0 4px 0 #efcfda,
+      0 14px 24px -14px rgba(154, 62, 103, 0.55);
+  }
+  .classic-ui .pxchip {
+    background: #fffaf6;
+    color: #8a3a5e;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(176, 85, 125, 0.22),
+      0 2px 0 #f3dbe3;
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .classic-ui .pxchip:hover {
+    background: #fff;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(176, 85, 125, 0.42),
+      0 3px 0 #efcfda;
+  }
+  .classic-ui .pxchip[aria-checked='true'],
+  .classic-ui .pxchip[aria-pressed='true'] {
+    background: linear-gradient(180deg, #ffe9f1 0%, #ffcadd 100%);
+    color: #6b2747;
+    box-shadow:
+      inset 0 0 0 2px #c26a90,
+      0 3px 0 #f2b3c9,
+      0 10px 18px -12px rgba(201, 92, 138, 0.7);
+  }
+
   /* --- Pixel UI, kept for the strip editor (.pixel-ui) ------------------- */
   /* --- Buttons (with bow) ------------------------------------------------- */
   .pixel-ui .pxbtn {

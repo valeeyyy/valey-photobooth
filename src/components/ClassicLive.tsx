@@ -5,14 +5,16 @@ import { canShareFiles, downloadBlob } from '../lib/export';
 import type { StripLayout } from '../lib/layout';
 import { sfx } from '../lib/sound';
 import { PrinterMachine } from './PrinterMachine';
-import { CountdownSprite, LiveVideo } from './shared';
+import { LiveVideo } from './shared';
+import { CARD } from './Setup';
 import { Toast } from './ui';
 
 /** Seconds per photo (the timer under the photo), the same pace as the Xmas booth. */
 const POSE = 3.3;
-const COUNT_FROM = 3;
+/** Seconds each photo stays up so it can be retaken; then the session moves on by itself. */
+const REVIEW = 2.6;
 
-type Phase = 'ready' | 'countdown' | 'shooting' | 'result' | 'printing' | 'printed';
+type Phase = 'ready' | 'shooting' | 'review' | 'result' | 'printing' | 'printed';
 
 interface Props {
   stream: MediaStream | null;
@@ -55,7 +57,6 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
   const n = layout.slots.length;
   const videoRef = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>('ready');
-  const [count, setCount] = useState<number | null>(null);
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [photos, setPhotos] = useState<(string | null)[]>(() => Array(n).fill(null));
@@ -81,30 +82,27 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
     });
   }, [layout.aspect]);
 
+  // no 3-2-1: the timer under the frame starts running straight away
   const start = () => {
     if (phase !== 'ready') return;
     setPhotos(Array(n).fill(null));
     setIndex(0);
-    setPhase('countdown');
-    setCount(COUNT_FROM);
+    setProgress(0);
+    setPhase('shooting');
   };
 
-  // 3-2-1 only before the first photo
-  useEffect(() => {
-    if (phase !== 'countdown' || count === null) return;
-    sfx.tick(count);
-    const t = setTimeout(() => {
-      if (count > 1) setCount(count - 1);
-      else {
-        setCount(null);
-        setIndex(0);
-        setPhase('shooting');
-      }
-    }, 750);
-    return () => clearTimeout(t);
-  }, [phase, count, capture, n]);
+  const retake = () => {
+    if (phase !== 'review') return;
+    setPhotos((p) => {
+      const next = [...p];
+      next[index] = null;
+      return next;
+    });
+    setProgress(0);
+    setPhase('shooting');
+  };
 
-  // then one photo every POSE seconds, with a timer running under the slot
+  // one photo every POSE seconds, with a timer running under the slot
   useEffect(() => {
     if (phase !== 'shooting') return;
     let raf = 0;
@@ -119,8 +117,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
       }
       if (p >= 1) {
         capture(index);
-        if (index >= n - 1) setPhase('result');
-        else setIndex(index + 1);
+        setPhase('review');
         return;
       }
       raf = requestAnimationFrame(loop);
@@ -128,6 +125,33 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [phase, index, n, capture]);
+
+  const next = useCallback(() => {
+    if (index >= n - 1) setPhase('result');
+    else {
+      setIndex(index + 1);
+      setProgress(0);
+      setPhase('shooting');
+    }
+  }, [index, n]);
+
+  // a short pause to retake the photo; when it runs out the session carries on
+  useEffect(() => {
+    if (phase !== 'review') return;
+    let raf = 0;
+    const t0 = performance.now();
+    const loop = () => {
+      const p = Math.min(1, (performance.now() - t0) / (REVIEW * 1000));
+      setProgress(p);
+      if (p >= 1) {
+        next();
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, next]);
 
   // all in: show the finished strip for a moment, then print it
   useEffect(() => {
@@ -168,9 +192,9 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
     setToast('Saved: share it from your photos');
   };
 
-  const shooting = phase === 'countdown' || phase === 'shooting';
+  const shooting = phase === 'shooting' || phase === 'review';
   const printing = phase === 'printing' || phase === 'printed';
-  const live = phase === 'ready' ? 0 : shooting ? index : -1;
+  const live = phase === 'ready' ? 0 : phase === 'shooting' ? index : -1;
 
   const title =
     phase === 'ready'
@@ -185,12 +209,12 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
   const sub =
     phase === 'ready'
       ? n === 1
-        ? 'One photo. After the 3-2-1 the timer under the frame shows when it’s taken.'
-        : `${n} photos, one after another. After the 3-2-1 the timer under each photo shows when the next one is taken.`
-      : phase === 'countdown'
-        ? 'Get ready…'
+        ? 'One photo. Press start and the timer under the frame shows when it’s taken.'
+        : `${n} photos, one after another. Press start and the timer under each frame shows when it’s taken.`
+      : phase === 'review'
+        ? 'Not happy with it? Retake it now, or it moves on by itself.'
         : phase === 'shooting'
-          ? 'Next photo when the timer under the frame fills up.'
+          ? 'The photo is taken when the timer under the frame fills up.'
           : phase === 'result'
             ? 'All done! Sending it to the printer…'
             : phase === 'printing'
@@ -202,14 +226,14 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
   const stripWidth = `min(calc(100vw - 32px), 640px, calc((100dvh - 150px) * ${aspect.toFixed(4)}))`;
 
   return (
-    <section className="flex flex-1 flex-col px-4 pb-8 pt-2 sm:px-8" aria-label="Classic photobooth">
+    <section className="classic-ui flex flex-1 flex-col px-4 pb-8 pt-2 sm:px-8" aria-label="Classic photobooth">
       <p className="sr-only" aria-live="assertive">
-        {phase === 'countdown' && count ? String(count) : shooting ? `Photo ${index + 1} of ${n}` : ''}
+        {shooting ? `Photo ${index + 1} of ${n}` : ''}
       </p>
-      <div className={`mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-6 lg:flex-row ${printing ? 'lg:justify-center lg:gap-16' : 'lg:justify-between lg:gap-10'}`}>
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-8 lg:flex-row lg:justify-between lg:gap-12">
         {/* left: words and buttons */}
         <motion.div
-          className="w-full max-w-[440px] rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:max-w-[360px] lg:p-8"
+          className={CARD}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -242,7 +266,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
               <div className="flex gap-1">
                 {Array.from({ length: n }, (_, i) => (
                   <i key={i} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-ink/15">
-                    <b className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${(photos[i] ? 1 : i === index && phase === 'shooting' ? progress : 0) * 100}%` }} />
+                    <b className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${(i < index || (i === index && phase === 'review') ? 1 : i === index ? progress : 0) * 100}%` }} />
                   </i>
                 ))}
               </div>
@@ -252,32 +276,43 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
           <div className="mt-6 flex flex-col gap-3">
             {phase === 'ready' && (
               <>
-                <button type="button" className="pxbtn pxbtn-lg w-full" onClick={start} data-sfx="none">
-                  Start
-                </button>
-                <button type="button" className="pxlink self-start px-0" onClick={onRetake}>
-                  ← Change layout
-                </button>
+                <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+                  <button type="button" className="pxbtn pxbtn-lg w-full" onClick={start}>
+                    Start
+                  </button>
+                  <button type="button" className="pxbtn pxbtn-soft pxbtn-lg w-full" onClick={onRetake}>
+                    Change layout
+                  </button>
+                </div>
               </>
+            )}
+            {phase === 'review' && (
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" className="pxbtn pxbtn-soft w-full" onClick={retake}>
+                  Retake
+                </button>
+                <button type="button" className="pxbtn w-full" onClick={next}>
+                  Keep it
+                </button>
+              </div>
             )}
             {phase === 'printed' && strip && (
               <>
-                <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => onEdit(photosRef.current.map((p) => p ?? ''))}>
-                  Decorate it
-                </button>
                 <div className="grid grid-cols-2 gap-3">
-                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void share()}>
-                    Share
+                  <button type="button" className="pxbtn w-full" onClick={() => onEdit(photosRef.current.map((p) => p ?? ''))}>
+                    Decorate it
                   </button>
                   <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void save()}>
                     Save
                   </button>
-                </div>
-                <div className="mt-1 border-t border-dashed border-rose/40 pt-3">
-                  <button type="button" className="pxlink px-0" onClick={onRetake}>
-                    Take new photos
+                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={() => void share()}>
+                    Share
+                  </button>
+                  <button type="button" className="pxbtn pxbtn-soft w-full" onClick={onRetake}>
+                    New photos
                   </button>
                 </div>
+                <p className="text-[14px] text-ink-soft">Tip: drag your strip around inside the machine.</p>
               </>
             )}
           </div>
@@ -311,7 +346,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
                   >
                     {isLive && !src ? (
                       <>
-                        <LiveVideo ref={videoRef} stream={stream} label="Your camera" />
+                        <LiveVideo ref={videoRef} stream={stream} mirror={false} label="Your camera" />
                         <span className="absolute right-2 top-1.5 z-10 font-display text-[15px] font-bold text-paper" style={{ textShadow: '0 1px 3px rgba(0,0,0,.5)' }}>
                           {i + 1}/{n}
                         </span>
@@ -320,11 +355,24 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
                             <span className="block h-full bg-paper" style={{ width: `${progress * 100}%` }} />
                           </span>
                         )}
-                        <CountdownSprite n={phase === 'countdown' ? count : null} id="classic" plain />
                       </>
                     ) : src ? (
                       <>
                         <img src={src} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+                        {phase === 'review' && i === index && (
+                          <>
+                            <button
+                              type="button"
+                              className="pxbtn pxbtn-soft pxbtn-sm absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
+                              onClick={retake}
+                            >
+                              Retake
+                            </button>
+                            <span className="absolute inset-x-0 bottom-0 z-10 h-1.5 bg-paper/30" aria-hidden="true">
+                              <span className="block h-full bg-paper/90" style={{ width: `${(1 - progress) * 100}%` }} />
+                            </span>
+                          </>
+                        )}
                         <motion.span className="pointer-events-none absolute inset-0 bg-white" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }} aria-hidden="true" />
                       </>
                     ) : (

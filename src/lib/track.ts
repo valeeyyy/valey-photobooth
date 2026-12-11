@@ -17,17 +17,17 @@ export const CUSTOM_SONG = {
   /** Seconds into the file where the first lyric line starts. */
   offset: 72,
   /** Seconds after the last photo before the song fades out. */
-  tail: 1.5,
+  tail: 0.2,
   /** 8 lines: your lyric text, and the second (after `offset`) the line ends. Default: one line every 2 bars (~107 BPM). */
   lines: [
-    { text: "Once bitten,", end: 4.49 },
-    { text: "and twice shy.", end: 8.98 },
-    { text: "I keep my distance,", end: 13.47 },
-    { text: "but you still catch my eye.", end: 17.96 },
-    { text: "Tell me baby,", end: 22.45 },
-    { text: "do you recognize me?", end: 26.94 },
-    { text: "Well, it's been a year,", end: 31.43 },
-    { text: "it doesn't surprise me.", end: 35.92 },
+    { text: "Once bitten,", end: 1.5 },
+    { text: "and twice shy.", end: 4.0 },
+    { text: "I keep my distance,", end: 6.3 },
+    { text: "but you still catch my eye.", end: 9.05 },
+    { text: "Tell me baby,", end: 10.4 },
+    { text: "do you recognize me?", end: 12.35 },
+    { text: "Well, it's been a year,", end: 15.25 },
+    { text: "it doesn't surprise me.", end: 16.95 },
   ],
 };
 

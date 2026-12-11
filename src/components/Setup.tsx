@@ -14,6 +14,9 @@ const SHAPES: { id: string; label: string; orientation: Orientation; grid: boole
   { id: 'grid', label: 'Grid', orientation: 'landscape', grid: true },
 ];
 
+/** The left card, the same size on every Classic screen. */
+export const CARD = 'w-full max-w-[500px] shrink-0 rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:w-[480px] lg:p-8';
+
 export function Setup({ value, onChange, onContinue }: Props) {
   const setCuts = (cuts: Cuts) => onChange({ ...value, cuts, grid: cuts === 4 ? value.grid : false });
   const setShape = (orientation: Orientation, grid: boolean) => onChange({ ...value, orientation, grid });
@@ -21,11 +24,11 @@ export function Setup({ value, onChange, onContinue }: Props) {
   const key = `${value.cuts}-${value.orientation}-${value.grid}`;
 
   return (
-    <section className="flex flex-1 flex-col px-4 pb-10 pt-2 sm:px-8">
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-8 lg:flex-row lg:justify-between lg:gap-12">
+    <section className="classic-ui flex flex-1 flex-col px-4 pb-10 pt-2 sm:px-8">
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-8 lg:flex-row lg:justify-between lg:gap-12">
         {/* left: the choices */}
         <motion.div
-          className="w-full max-w-[440px] rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:p-8"
+          className={CARD}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >

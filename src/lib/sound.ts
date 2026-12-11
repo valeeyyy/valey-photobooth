@@ -110,14 +110,17 @@ export const sfx = {
   /** Soft "pop" for ordinary buttons. */
   tap() {
     if (!throttle(45)) return;
-    play([{ f: 520, to: 880, d: 0.07, v: 0.05, type: 'sine' }]);
+    play([
+      { f: 660, to: 990, d: 0.08, v: 0.09, type: 'sine' },
+      { f: 1320, at: 0.03, d: 0.06, v: 0.025, type: 'triangle' },
+    ]);
   },
   /** Two tiny blips for picking an option (chips, tabs, swatches). */
   select() {
     if (!throttle(45)) return;
     play([
-      { f: 988, d: 0.05, v: 0.035, type: 'square' },
-      { f: 1319, at: 0.05, d: 0.07, v: 0.03, type: 'square' },
+      { f: 988, d: 0.06, v: 0.07, type: 'triangle' },
+      { f: 1319, at: 0.055, d: 0.08, v: 0.06, type: 'triangle' },
     ]);
   },
   /** Countdown blip; rises 3 → 2 → 1. */

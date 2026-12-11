@@ -237,8 +237,9 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     setTheirs(blank());
     setShotIndex(0);
     setProgress(0);
-    setPhase('countdown');
-    setCount(3);
+    // no 3-2-1: the song starts right away and the timer bar under the frame shows when each photo is taken
+    song.current = track.current.play();
+    setPhase('shooting');
   };
 
   useEffect(() => {

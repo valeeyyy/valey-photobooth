@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ASSETS } from '../lib/assets';
 import { sfx } from '../lib/sound';
 
@@ -14,6 +14,9 @@ const SLOT_Y = 262; // just under the print slot
 const LIP_Y = 1205; // front edge of the tray: strips tuck in behind it
 const STRIP_W = 320;
 const FLOOR = 1196; // where a strip's bottom lands
+/** The machine's window, between its two side posts: printed strips can be dragged around in here. */
+const WIN_L = 285;
+const WIN_R = 1015;
 
 const PRINT = 2.4; // seconds to feed one strip
 const DROP = 0.5;
@@ -59,6 +62,7 @@ export function PrinterMachine({
   const sh = stripW / aspect; // strip height in units
   const per = PRINT + DROP + GAP;
   const [landed, setLanded] = useState(0);
+  const windowRef = useRef<HTMLDivElement>(null);
 
   // sounds + done, on the same clock as the animation
   useEffect(() => {
@@ -90,6 +94,12 @@ export function PrinterMachine({
 
       {/* strips: hidden above the slot line, so they look like they come out of it */}
       <div className="absolute inset-0" style={{ clipPath: `inset(${pctY(SLOT_Y)} 0 0 0)` }}>
+        <div
+          ref={windowRef}
+          className="pointer-events-none absolute"
+          style={{ left: pctX(WIN_L), right: pctX(UW - WIN_R), top: pctY(Math.min(SLOT_Y + 150, FLOOR - sh - 10)), bottom: pctY(UH - FLOOR - 14) }}
+          aria-hidden="true"
+        />
         {strips.slice(0, n).map((s, i) => {
           const at = 0.4 + i * per;
           const total = PRINT + DROP;
@@ -115,7 +125,14 @@ export function PrinterMachine({
               src={s}
               alt={`Strip ${i + 1}`}
               draggable={false}
-              className="absolute"
+              drag={landed > i}
+              dragConstraints={windowRef}
+              dragElastic={0}
+              dragMomentum={false}
+              whileDrag={{ scale: 1.03, zIndex: 4, cursor: 'grabbing' }}
+              onDragStart={() => sfx.select()}
+              onDragEnd={() => sfx.land()}
+              className={`absolute ${landed > i ? 'cursor-grab touch-none' : ''}`}
               style={{
                 width: pctX(stripW),
                 zIndex: i,

@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { computeLayout, type LayoutConfig } from '../lib/layout';
+import { sfx } from '../lib/sound';
 
 /**
  * Empty photo strip in the same look as the Xmas strips: cream paper,
@@ -11,9 +12,13 @@ export function StripPreview({ config, maxW, maxH }: { config: LayoutConfig; max
   const w = Math.round(l.w * scale);
   const h = Math.round(l.h * scale);
   return (
-    <div
-      className="relative rounded-md bg-champagne"
+    <motion.div
+      className="relative cursor-pointer rounded-md bg-champagne"
       style={{ width: w, height: h, boxShadow: '0 0 0 3px #9A3E67, 8px 10px 0 rgba(107,39,71,.18)' }}
+      whileHover={{ scale: 1.06, y: -10, rotate: 1.5, boxShadow: '0 0 0 3px #9A3E67, 16px 22px 0 rgba(107,39,71,.16)' }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 16 }}
+      onHoverStart={() => sfx.select()}
       aria-hidden="true"
     >
       {l.slots.map((r, i) => (
@@ -34,6 +39,6 @@ export function StripPreview({ config, maxW, maxH }: { config: LayoutConfig; max
           {i + 1}
         </motion.span>
       ))}
-    </div>
+    </motion.div>
   );
 }
