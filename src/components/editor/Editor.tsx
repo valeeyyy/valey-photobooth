@@ -9,15 +9,14 @@ import { preloadUi, type IconName } from '../../lib/assets';
 import { sfx } from '../../lib/sound';
 import { loadImage } from '../../lib/util';
 import { Modal, PixelUi, PxIcon, Toast } from '../ui';
-import { BackgroundPanel, FilterPanel, FramePanel, LayoutPanel, StickerPanel } from './Controls';
+import { FilterPanel, FramePanel, LayoutPanel, StickerPanel } from './Controls';
 import { PreviewCanvas } from './PreviewCanvas';
 
-type Tab = 'layout' | 'frame' | 'filter' | 'background' | 'stickers';
+type Tab = 'layout' | 'frame' | 'filter' | 'stickers';
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'layout', label: 'Layout', icon: 'grid' },
   { id: 'frame', label: 'Frame', icon: 'image' },
   { id: 'filter', label: 'Filter', icon: 'magic-wand' },
-  { id: 'background', label: 'Background', icon: 'heart' },
   { id: 'stickers', label: 'Stickers', icon: 'sticker' },
 ];
 
@@ -33,7 +32,15 @@ interface Props {
   onPrint?: (out: { strip: string; final: Blob; format: Format }) => void;
   initialFrame?: PaperId;
   initialBackground?: PaperId;
+  /** The illustrated frame around the edit panel: the original one, or the Christmas one. */
+  panel?: 'default' | 'xmas';
 }
+
+/** Panel frame images and where their decorated top and bottom end (in image pixels). */
+const PANELS = {
+  default: { src: '/assets/ui2/panel.webp', w: 862, top: 250, bottom: 200, padTop: 196 },
+  xmas: { src: '/assets/ui2/panel-xmas.webp', w: 878, top: 290, bottom: 200, padTop: 236 },
+} as const;
 
 let stickerSeq = 0;
 
@@ -46,7 +53,19 @@ export function Editor(props: Props) {
   );
 }
 
-function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, initialFrame, initialBackground }: Props) {
+function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, initialFrame, initialBackground, panel = 'default' }: Props) {
+  // the frame image scales with the panel's width, so its bow and corners keep their shape
+  const panelRef = useRef<HTMLElement>(null);
+  const [panelW, setPanelW] = useState(380);
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setPanelW(el.offsetWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const P = PANELS[panel];
+  const k = panelW / P.w;
   const [tab, setTab] = useState<Tab>('frame');
   const [format, setFormat] = useState<Format>('portrait');
   const [filterId, setFilterId] = useState<FilterId>('original');
@@ -54,9 +73,9 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
   const deferredIntensity = useDeferredValue(intensity);
   const [frame, setFrame] = useState<PaperId>(initialFrame ?? 'white');
   const [corner, setCorner] = useState(0);
-  const [bg, setBg] = useState<Bg>({ kind: 'paper', id: initialBackground ?? 'pixel-gingham' });
+  const [bg] = useState<Bg>({ kind: 'paper', id: initialBackground ?? 'pixel-gingham' });
   const [assetsReady, setAssetsReady] = useState(false);
-  const [custom, setCustom] = useState<{ url: string; img: HTMLImageElement } | null>(null);
+  const [custom] = useState<{ url: string; img: HTMLImageElement } | null>(null);
   const [stickers, setStickers] = useState<Sticker[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [images, setImages] = useState<HTMLImageElement[] | null>(null);
@@ -164,23 +183,6 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
     setSelectedId((cur) => (cur === id ? null : cur));
   }, []);
 
-  const onUpload = async (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setToast('Choose an image file');
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    try {
-      const img = await loadImage(url);
-      setCustom({ url, img });
-      setBg({ kind: 'image' });
-      if (format === 'strip') setFormat('portrait');
-    } catch {
-      URL.revokeObjectURL(url);
-      setToast('Couldn’t open that image');
-    }
-  };
-
   const ready = !!filtered && !!stickerImages && assetsReady;
   const doExport = async (mode: 'download' | 'share') => {
     if (!ready || busy) return;
@@ -268,10 +270,21 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
 
       {/* Side panel / bottom sheet */}
       <aside
-        className="pxpanel pxpanel-bow fixed inset-x-1 bottom-0 z-30 flex h-[46dvh] flex-col lg:relative lg:inset-auto lg:mt-5 lg:h-[calc(100dvh-120px)]"
+        ref={panelRef}
+        className="fixed inset-x-1 bottom-0 z-30 flex h-[46dvh] flex-col lg:relative lg:inset-auto lg:mt-2 lg:h-[calc(100dvh-110px)]"
+        style={{
+          borderStyle: 'solid',
+          borderWidth: 0,
+          borderImageSource: `url(${P.src})`,
+          borderImageSlice: `${P.top} ${P.w / 2} ${P.bottom} ${P.w / 2} fill`,
+          borderImageWidth: `${P.top * k}px 50% ${P.bottom * k}px 50%`,
+          borderImageRepeat: 'stretch',
+          padding: `${P.padTop * k}px ${68 * k}px ${72 * k}px`,
+          filter: 'drop-shadow(0 14px 24px rgba(107,39,71,.22))',
+        }}
         aria-label="Edit"
       >
-        <div role="tablist" aria-label="Edit sections" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 pb-2 pt-1" onKeyDown={onTabKey}>
+        <div role="tablist" aria-label="Edit sections" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 pb-2 pt-2" onKeyDown={onTabKey}>
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -287,9 +300,9 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
               onClick={() => setTab(t.id)}
               data-sfx="select"
               title={t.label}
-              className={`pxchip shrink-0 whitespace-nowrap px-0.5 text-[13px] ${tab === t.id ? 'flex-[2.2]' : 'flex-1'}`}
+              className={`pxchip shrink-0 whitespace-nowrap px-0.5 text-[13px] [--bh:40px] ${tab === t.id ? 'flex-[2.2]' : 'flex-1'}`}
             >
-              <PxIcon name={t.icon} size={14} />
+              <PxIcon name={t.icon} size={16} />
               <span className={tab === t.id ? 'max-[360px]:sr-only' : 'sr-only'}>{t.label}</span>
             </button>
           ))}
@@ -310,23 +323,6 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
               onIntensity={setIntensity}
             />
           )}
-          {tab === 'background' && (
-            <BackgroundPanel
-              value={bg.kind === 'paper' ? bg.id : null}
-              customUrl={custom?.url ?? null}
-              disabled={format === 'strip'}
-              onPaper={(id) => {
-                setBg({ kind: 'paper', id });
-                if (format === 'strip') setFormat('portrait');
-              }}
-              onUpload={onUpload}
-              onUseCustom={() => setBg({ kind: 'image' })}
-              onClearUpload={() => {
-                setCustom(null);
-                setBg({ kind: 'paper', id: 'pixel-gingham' });
-              }}
-            />
-          )}
           {tab === 'stickers' && (
             <StickerPanel
               stickers={stickers}
@@ -342,7 +338,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
           )}
         </div>
 
-        <div className="flex items-center gap-2 border-t-2 border-dashed border-line pt-4">
+        <div className="flex items-center gap-2 border-t-2 border-dashed border-[#efc6d3] pt-3">
           <button
             type="button"
             className="pxicon shrink-0"
@@ -392,16 +388,23 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
       <div className="h-[46dvh] lg:hidden" aria-hidden="true" />
 
       <Modal open={confirmReset} onClose={() => setConfirmReset(false)} labelledBy="reset-title">
-        <img src="/assets/stickers/love-letter.png" alt="" className="px mx-auto mb-3 w-16" />
-        <h2 id="reset-title" className="text-[21px] font-semibold leading-tight text-ink">
+        <div
+          className="mx-auto mb-4 grid h-20 w-20 place-items-center rounded-full bg-gradient-to-b from-[#ffc3d8] to-[#f9a3c3] text-rose-dark"
+          style={{ boxShadow: 'inset 0 0 0 1.5px rgba(154,62,103,.25), 0 8px 20px rgba(154,62,103,.2)' }}
+          aria-hidden="true"
+        >
+          <PxIcon name="retake" size={34} />
+        </div>
+        <h2 id="reset-title" className="font-display text-[23px] font-bold leading-tight text-ink">
           Start over?
         </h2>
-        <div className="mt-7 flex flex-col items-center gap-1">
-          <button type="button" className="pxbtn min-w-[150px]" onClick={onStartOver} data-autofocus>
+        <p className="mt-2 text-[15px] text-ink-soft">Your frame, filter and stickers will be cleared and you’ll go back to take new photos.</p>
+        <div className="mt-6 flex flex-col items-center gap-1">
+          <button type="button" className="pxbtn pxbtn-lg w-full" onClick={onStartOver} data-autofocus>
             Start over
           </button>
           <button type="button" className="pxlink" onClick={() => setConfirmReset(false)}>
-            Cancel
+            Not now
           </button>
         </div>
       </Modal>

@@ -404,6 +404,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           onPrint={setPrintOut}
           initialFrame="xmas-gingham"
           initialBackground="scene-christmas"
+          panel="xmas"
         />
         <AnimatePresence>
           {printOut && (

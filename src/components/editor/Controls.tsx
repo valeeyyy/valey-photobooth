@@ -238,12 +238,12 @@ export function FilterPanel({
 }) {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
+      <div className="grid grid-cols-4 gap-2.5 p-1 sm:grid-cols-6 lg:grid-cols-4">
         {FILTERS.map((f) => {
           const active = f.id === filterId;
           return (
             <button key={f.id} type="button" aria-pressed={active} data-sfx="select" onClick={() => onFilter(f.id)} className="group text-left">
-              <span data-on={active} className="pxtile block overflow-hidden bg-blush" style={{ aspectRatio: String(aspect) }}>
+              <span data-on={active} className="itile" style={{ aspectRatio: String(aspect) }}>
                 {thumbs[f.id] && <img src={thumbs[f.id]} alt="" className="h-full w-full object-cover" style={{ imageRendering: 'auto' }} />}
               </span>
               <span className={`mt-1 block truncate text-[12px] ${active ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{f.name}</span>
@@ -325,7 +325,7 @@ export function StickerPanel({
         </div>
       )}
 
-      <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8 lg:grid-cols-5">
+      <div className="grid grid-cols-5 gap-2.5 p-1 sm:grid-cols-8 lg:grid-cols-5">
         {STICKER_KINDS.map((k) => (
           <button
             key={k}
@@ -334,9 +334,9 @@ export function StickerPanel({
             aria-label={`Add ${stickerLabel(k)} sticker`}
             title={stickerLabel(k)}
             data-sfx="none"
-            className="pxtile grid aspect-square place-items-center bg-champagne p-1"
+            className="itile aspect-square"
           >
-            <img src={stickerUrl(k)} alt="" className="px max-h-full max-w-full object-contain" draggable={false} />
+            <img src={stickerUrl(k)} alt="" className="px absolute inset-[16%] h-[68%] w-[68%] object-contain" draggable={false} />
           </button>
         ))}
       </div>

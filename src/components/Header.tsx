@@ -10,9 +10,6 @@ interface Props {
   onTab: (t: TabId) => void;
 }
 
-const glass =
-  'bg-paper/80 backdrop-blur-xl shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.7),0_0_0_1px_rgba(226,133,164,.28),0_10px_30px_rgba(107,39,71,.16)]';
-
 /** Top bar: back button, the booth tabs in a frosted pill, and the sound toggle. */
 export function Header({ muted, onToggleMute, onHome, tab, onTab }: Props) {
   return (
@@ -22,7 +19,7 @@ export function Header({ muted, onToggleMute, onHome, tab, onTab }: Props) {
           {onHome && (
             <motion.button
               type="button"
-              className={`grid h-12 w-12 place-items-center rounded-full text-ink transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-berry ${glass}`}
+              className="pxicon"
               onClick={onHome}
               aria-label="Back to start"
               title="Back to start"
@@ -36,15 +33,15 @@ export function Header({ muted, onToggleMute, onHome, tab, onTab }: Props) {
         </AnimatePresence>
       </div>
 
-      <nav aria-label="Booths" className={`flex min-w-0 items-center gap-1 rounded-full p-1.5 ${glass}`}>
+      <nav aria-label="Booths" className="navbar flex min-w-0 items-center gap-1 p-1">
         {TABS.map((t) => {
           const on = tab === t.id;
           return (
             <button
               key={t.id}
               type="button"
-              className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-display text-[14.5px] font-semibold tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-berry sm:px-4 sm:text-[15px] ${
-                on ? 'text-paper' : 'text-ink-soft hover:bg-blush/60 hover:text-ink'
+              className={`navtab relative flex h-[38px] items-center whitespace-nowrap px-3.5 font-display text-[14.5px] max-[480px]:px-2.5 max-[480px]:text-[13.5px] font-semibold tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-berry sm:px-4 sm:text-[15px] ${
+                on ? 'text-paper' : 'text-ink-soft hover:text-ink'
               }`}
               aria-pressed={on}
               aria-label={t.long}
@@ -55,7 +52,7 @@ export function Header({ muted, onToggleMute, onHome, tab, onTab }: Props) {
               {on && (
                 <motion.span
                   layoutId="tab-pill"
-                  className="absolute inset-0 rounded-full bg-gradient-to-b from-[#b24f7c] to-[#8a3a5e] shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_4px_12px_rgba(107,39,71,.35)]"
+                  className="navtab-on absolute inset-0"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                 />
               )}
@@ -75,7 +72,7 @@ function SoundButton({ muted, onToggle }: { muted: boolean; onToggle: () => void
   return (
     <button
       type="button"
-      className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-rose-dark transition-transform hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-berry ${glass}`}
+      className="pxicon"
       onClick={onToggle}
       aria-pressed={!muted}
       aria-label={muted ? 'Turn sound on' : 'Mute sound'}

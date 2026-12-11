@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { iconUrl, type IconName } from '../lib/assets';
 import { sfx } from '../lib/sound';
 
@@ -96,7 +97,9 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  return (
+  // always drawn on <body> in the modern style, even when opened from the pixel editor
+  return createPortal(
+    <PixelIcons.Provider value={false}>
     <AnimatePresence>
       {open && (
         <motion.div
@@ -125,6 +128,8 @@ export function Modal({
         </motion.div>
       )}
     </AnimatePresence>
+    </PixelIcons.Provider>,
+    document.body,
   );
 }
 
