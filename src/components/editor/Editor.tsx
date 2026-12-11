@@ -304,17 +304,24 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
   };
 
   const selected = stickers.find((s) => s.id === selectedId) ?? null;
+  const previewRef = useRef<HTMLDivElement>(null);
+  // tapping anywhere that isn't a sticker (or the selected sticker's controls) lets go of it
+  useEffect(() => {
+    if (!selectedId) return;
+    const down = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t || previewRef.current?.contains(t) || t.closest('[data-keep-sticker]')) return;
+      setSelectedId(null);
+    };
+    document.addEventListener('pointerdown', down, true);
+    return () => document.removeEventListener('pointerdown', down, true);
+  }, [selectedId]);
 
   return (
     <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-10 lg:pb-6">
       {/* Preview — on phones it fills the space above the bottom sheet */}
       <div className="relative h-[calc(54dvh-64px)] min-h-[240px] lg:h-[calc(100dvh-96px)]">
-        {shared && (
-          <span className="absolute left-3 top-2 z-10 inline-flex items-center gap-1.5 rounded-full bg-paper/90 px-3 py-1 text-[12.5px] font-semibold text-rose-dark shadow-sm sm:left-6">
-            <i className="h-2 w-2 animate-pulse rounded-full bg-[#e795b4]" aria-hidden="true" /> editing live together
-          </span>
-        )}
-        <div className="absolute inset-2 sm:inset-6">
+        <div ref={previewRef} className="absolute inset-2 sm:inset-6">
           {ready ? (
             <PreviewCanvas
               format={format}
@@ -412,6 +419,11 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
 
         {/* one row of round icons, the same on every booth; download is the main one */}
         <LineIcons>
+          {shared && (
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-rose-dark" role="status">
+              <i className="h-2 w-2 animate-pulse rounded-full bg-[#e795b4]" aria-hidden="true" /> editing live together
+            </p>
+          )}
           <div className="mt-2 flex items-center justify-center gap-3 border-t-2 border-dashed border-[#efc6d3] pt-3.5">
             <button
               type="button"

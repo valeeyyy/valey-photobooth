@@ -15,19 +15,19 @@ import { isMuted } from './sound';
 export const CUSTOM_SONG = {
   src: '/audio/xmas-song.mp3',
   /** Seconds into the file where the first lyric line starts. */
-  offset: 69,
+  offset: 70,
   /** Seconds after the last photo before the song fades out. */
   tail: 0.2,
-  /** 8 lines: your lyric text, and the second (after `offset`) the line ends. Default: one line every 2 bars (~107 BPM). */
+  /** 8 lines: your lyric text, and the second (after `offset`) the line ends. Timed from a word-by-word transcription of the song (faster-whisper), so each photo lands right after its line is sung. */
   lines: [
-    { text: "Once bitten,", end: 1.5 },
-    { text: "and twice shy.", end: 4.0 },
-    { text: "I keep my distance,", end: 6.3 },
-    { text: "but you still catch my eye.", end: 9.05 },
-    { text: "Tell me baby,", end: 10.4 },
-    { text: "do you recognize me?", end: 12.35 },
-    { text: "Well, it's been a year,", end: 15.25 },
-    { text: "it doesn't surprise me.", end: 16.95 },
+    { text: "Once bitten,", end: 3.2 },
+    { text: "and twice shy.", end: 5.8 },
+    { text: "I keep my distance,", end: 8.15 },
+    { text: "but you still catch my eye.", end: 11.05 },
+    { text: "Tell me baby,", end: 12.6 },
+    { text: "do you recognize me?", end: 14.9 },
+    { text: "Well, it's been a year,", end: 17.1 },
+    { text: "it doesn't surprise me.", end: 19.3 },
   ],
 };
 

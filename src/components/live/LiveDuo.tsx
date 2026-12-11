@@ -13,7 +13,7 @@ import { Editor, type EditPatch } from '../editor/Editor';
 import { useSharedEdit } from '../editor/useSharedEdit';
 import { PermissionGate } from '../PermissionGate';
 import { PrinterMachine } from '../PrinterMachine';
-import { CountdownSprite, LiveVideo, StatusDot } from '../shared';
+import { CountdownSprite, LiveVideo, PanelSkeleton, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
 import { PxIcon, Toast } from '../ui';
 import { canShareFiles, downloadBlob } from '../../lib/export';
@@ -432,6 +432,8 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   else if (guest) view = room.status === 'nohost' ? 'nohost' : 'joining';
   else view = room.status === 'left' ? 'left' : 'hosting';
   const copyText = VIEWS[view];
+  // while the booth is opening, show the panel's outline instead of words that flash past
+  const loading = phase === 'stage' && !(connected && room.remote) && (room.status === 'idle' || room.status === 'opening' || (guest && room.status === 'connecting'));
   const sub =
     view === 'shooting'
       ? phase === 'countdown'
@@ -509,6 +511,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
+          {loading ? (
+            <PanelSkeleton label="Opening the booth" />
+          ) : (
+          <>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blush/80 px-3 py-1.5 text-[13px] font-bold lowercase tracking-wide text-rose-dark">christmas</span>
           <AnimatePresence mode="wait">
             <motion.h1
@@ -573,6 +579,8 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
             )}
             {!shooting && phase !== 'collect' && phase !== 'printing' && <StatusDot on={connected}>{statusText[room.status]}</StatusDot>}
           </div>
+          </>
+          )}
         </motion.div>
 
         {/* right: the machine printing, or the two strips */}

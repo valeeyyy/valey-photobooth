@@ -91,6 +91,23 @@ export function ShotFlash({ k }: { k: number }) {
   );
 }
 
+/** The panel's outline while a booth is opening: soft bars where the words and buttons go, no text. */
+export function PanelSkeleton({ label }: { label: string }) {
+  const bar = 'animate-pulse rounded-full bg-ink/[0.08]';
+  return (
+    <div role="status" aria-label={label} aria-busy="true">
+      <div className={`${bar} h-7 w-24`} />
+      <div className={`${bar} mt-4 h-10 w-[80%] rounded-xl`} />
+      <div className={`${bar} mt-2 h-10 w-[55%] rounded-xl`} />
+      <div className={`${bar} mt-6 h-3.5 w-full`} />
+      <div className={`${bar} mt-2.5 h-3.5 w-[92%]`} />
+      <div className={`${bar} mt-2.5 h-3.5 w-[64%]`} />
+      <div className={`${bar} mt-7 h-14 w-full`} />
+      <div className={`${bar} mt-5 h-3 w-40`} />
+    </div>
+  );
+}
+
 export function StatusDot({ on, children }: { on: boolean; children: React.ReactNode }) {
   return (
     <p className="flex items-center justify-center gap-2 text-[14px] text-ink-soft" aria-live="polite">

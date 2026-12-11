@@ -311,7 +311,7 @@ export function StickerPanel({
   return (
     <div className="space-y-6">
       {selected && (
-        <div className="space-y-4">
+        <div className="space-y-4" data-keep-sticker>
           <Group label="Size">
             <input
               type="range"
