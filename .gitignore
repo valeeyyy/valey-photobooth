@@ -4,5 +4,3 @@ dist
 *.local
 .claude
 
-# your own song (not published)
-public/audio/xmas-song.mp3
