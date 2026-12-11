@@ -437,6 +437,17 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
           {phase === 'intro' && <div className="mt-4">{legend}</div>}
 
           <div className="mt-6 flex flex-col gap-3">
+            {/* retake: only for the person who just took the photo */}
+            {shooting && myTurn && stage === 'review' && (
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" className="pxbtn pxbtn-soft w-full" onClick={retake}>
+                  Retake
+                </button>
+                <button type="button" className="pxbtn w-full" onClick={keep}>
+                  Keep it
+                </button>
+              </div>
+            )}
             {phase === 'intro' && (
               <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => void openBooth()} data-sfx="none">
                 {guest ? 'Join' : 'Start the booth'}
@@ -487,7 +498,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         </motion.div>
 
         {/* right: the board, where the photos are taken */}
-        <motion.div className="relative flex flex-1 flex-col items-center justify-center" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
+        <motion.div className="relative flex flex-1 items-center justify-center" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
           <div className="relative rounded-[18px] bg-white p-2 shadow-[0_0_0_2px_#6B2747,10px_12px_0_rgba(107,39,71,.16)]" style={{ width: boardW }}>
             <Board
               left={left}
@@ -508,25 +519,6 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
               flash={flash}
             />
           </div>
-          {/* retake sits under the board, for the person who just took the photo */}
-          {shooting && (
-            <div className="mt-5 flex h-[50px] w-full items-center justify-center gap-3" style={{ maxWidth: boardW }}>
-              {myTurn && stage === 'review' ? (
-                <>
-                  <button type="button" className="pxbtn pxbtn-soft flex-1" onClick={retake}>
-                    Retake
-                  </button>
-                  <button type="button" className="pxbtn flex-1" onClick={keep}>
-                    Keep it
-                  </button>
-                </>
-              ) : (
-                <p className="text-center text-[15px] font-semibold text-ink-soft">
-                  {myTurn ? 'Hold that pose…' : 'Your lover’s turn'}
-                </p>
-              )}
-            </div>
-          )}
         </motion.div>
       </div>
 

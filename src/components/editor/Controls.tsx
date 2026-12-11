@@ -1,9 +1,12 @@
-import type { ChangeEvent, CSSProperties, ReactNode } from 'react';
+import { useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import { FORMAT_INFO, STAMP_FONTS, type DateStamp, type Format, type StampFont } from '../../lib/compose';
 import { FILTERS, type FilterId } from '../../lib/filters';
 import { CATEGORIES, PAPER_LIST, paperSwatchStyle, type PaperId } from '../../lib/patterns';
 import { STICKER_KINDS, stickerLabel, stickerUrl, type Sticker, type StickerKind } from '../../lib/stickers';
 import { PxIcon } from '../ui';
+
+/** How far a slider is filled, for the pink part of its track. */
+const fill = (v: number, min: number, max: number) => ({ '--p': `${((v - min) / (max - min)) * 100}%` }) as CSSProperties;
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -41,6 +44,45 @@ function Seg<T extends string>({
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Options as plain text, for lists too long to fit as buttons; the chosen one is pink and underlined. */
+function TextSeg<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { id: T; label: string; style?: CSSProperties }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2" role="radiogroup" aria-label={label}>
+      {options.map((o) => {
+        const on = value === o.id;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            data-sfx="select"
+            style={o.style}
+            onClick={() => onChange(o.id)}
+            className={`relative pb-1 transition-colors hover:text-ink ${on ? 'text-ink' : 'text-ink-soft/80'}`}
+          >
+            {o.label}
+            <span
+              className={`absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-[#e795b4] transition-transform ${on ? 'scale-x-100' : 'scale-x-0'}`}
+              aria-hidden="true"
+            />
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -112,7 +154,7 @@ export function LayoutPanel({
           />
         </div>
         <div className={stamp.show ? '' : 'pointer-events-none opacity-40'}>
-          <Seg
+          <TextSeg
             label="Date font"
             value={stamp.font}
             onChange={(font: StampFont) => onStamp({ ...stamp, font })}
@@ -163,8 +205,38 @@ function Swatches({ value, onChange }: { value: PaperId | null; onChange: (id: P
   );
 }
 
-export function FramePanel({ frame, onFrame }: { frame: PaperId; onFrame: (id: PaperId) => void }) {
-  return <Swatches value={frame} onChange={onFrame} />;
+export function FramePanel({
+  frame,
+  onFrame,
+  background,
+  onBackground,
+  backgroundShown,
+}: {
+  frame: PaperId;
+  onFrame: (id: PaperId) => void;
+  background: PaperId;
+  onBackground: (id: PaperId) => void;
+  /** The background only shows on the 4:5 and 9:16 canvases, around the strip. */
+  backgroundShown: boolean;
+}) {
+  const [target, setTarget] = useState<'frame' | 'background'>('frame');
+  return (
+    <div className="space-y-5">
+      <Seg
+        label="Paint"
+        value={target}
+        onChange={setTarget}
+        options={[
+          { id: 'frame', label: 'Frame' },
+          { id: 'background', label: 'Background' },
+        ]}
+      />
+      {target === 'background' && !backgroundShown && (
+        <p className="text-[13.5px] text-ink-soft">The background shows around the strip on the 4:5 and 9:16 canvases. Pick one in Layout to see it.</p>
+      )}
+      {target === 'frame' ? <Swatches value={frame} onChange={onFrame} /> : <Swatches value={background} onChange={onBackground} />}
+    </div>
+  );
 }
 
 export function BackgroundPanel({
@@ -261,6 +333,7 @@ export function FilterPanel({
             aria-label="Filter intensity"
             disabled={filterId === 'original'}
             onChange={(e) => onIntensity(Number(e.target.value))}
+            style={fill(intensity, 0, 100)}
             className="pxrange flex-1"
           />
           <span className="w-9 text-right text-[13px] tabular-nums text-ink-soft">{intensity}</span>
@@ -298,6 +371,7 @@ export function StickerPanel({
               value={selected.size}
               aria-label="Sticker size"
               onChange={(e) => onChange(selected.id, { size: Number(e.target.value) })}
+              style={fill(selected.size, 50, 600)}
               className="pxrange w-full"
             />
           </Group>
@@ -309,6 +383,7 @@ export function StickerPanel({
               aria-label="Sticker rotation"
               value={Math.round((((selected.rotation * 180) / Math.PI + 540) % 360) - 180)}
               onChange={(e) => onChange(selected.id, { rotation: (Number(e.target.value) * Math.PI) / 180 })}
+              style={fill(Math.round((((selected.rotation * 180) / Math.PI + 540) % 360) - 180), -180, 180)}
               className="pxrange w-full"
             />
           </Group>

@@ -5,7 +5,7 @@ import { applyFilter, FILTER_MAP, FILTERS, type FilterId } from '../../lib/filte
 import type { StripLayout } from '../../lib/layout';
 import type { PaperId } from '../../lib/patterns';
 import { loadStickerImages, type Sticker, type StickerKind } from '../../lib/stickers';
-import { preloadUi, type IconName } from '../../lib/assets';
+import { preloadUi } from '../../lib/assets';
 import { sfx } from '../../lib/sound';
 import { loadImage } from '../../lib/util';
 import { LineIcons, Modal, PixelUi, PxIcon, Toast } from '../ui';
@@ -13,11 +13,11 @@ import { FilterPanel, FramePanel, LayoutPanel, StickerPanel } from './Controls';
 import { PreviewCanvas } from './PreviewCanvas';
 
 type Tab = 'layout' | 'frame' | 'filter' | 'stickers';
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: 'layout', label: 'Layout', icon: 'grid' },
-  { id: 'frame', label: 'Frame', icon: 'image' },
-  { id: 'filter', label: 'Filter', icon: 'magic-wand' },
-  { id: 'stickers', label: 'Stickers', icon: 'sticker' },
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'layout', label: 'Layout', icon: '/assets/icons2/layout.png' },
+  { id: 'frame', label: 'Frame', icon: '/assets/icons2/frame.png' },
+  { id: 'filter', label: 'Filter', icon: '/assets/icons2/filter.png' },
+  { id: 'stickers', label: 'Stickers', icon: '/assets/icons2/sticker.png' },
 ];
 
 type Bg = { kind: 'paper'; id: PaperId } | { kind: 'image' };
@@ -38,8 +38,8 @@ interface Props {
 
 /** Panel frame images and where their decorated top and bottom end (in image pixels). */
 const PANELS = {
-  default: { src: '/assets/ui2/panel.webp', w: 862, top: 250, bottom: 200, padTop: 196 },
-  xmas: { src: '/assets/ui2/panel-xmas.webp', w: 878, top: 290, bottom: 200, padTop: 236 },
+  default: { src: '/assets/ui2/panel.webp', w: 978, top: 260, bottom: 200, padTop: 150, padX: 56, padBottom: 56 },
+  xmas: { src: '/assets/ui2/panel-xmas.webp', w: 905, top: 320, bottom: 240, padTop: 172, padX: 58, padBottom: 58 },
 } as const;
 
 let stickerSeq = 0;
@@ -73,7 +73,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
   const deferredIntensity = useDeferredValue(intensity);
   const [frame, setFrame] = useState<PaperId>(initialFrame ?? 'white');
   const [corner, setCorner] = useState(0);
-  const [bg] = useState<Bg>({ kind: 'paper', id: initialBackground ?? 'pixel-gingham' });
+  const [bg, setBg] = useState<Bg>({ kind: 'paper', id: initialBackground ?? 'pixel-gingham' });
   const [assetsReady, setAssetsReady] = useState(false);
   const [custom] = useState<{ url: string; img: HTMLImageElement } | null>(null);
   const [stickers, setStickers] = useState<Sticker[]>([]);
@@ -246,7 +246,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
   const selected = stickers.find((s) => s.id === selectedId) ?? null;
 
   return (
-    <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10 lg:pb-6">
+    <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-10 lg:pb-6">
       {/* Preview — on phones it fills the space above the bottom sheet */}
       <div className="relative h-[calc(54dvh-64px)] min-h-[240px] lg:h-[calc(100dvh-96px)]">
         <div className="absolute inset-2 sm:inset-6">
@@ -278,7 +278,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
           borderImageSlice: `${P.top} ${P.w / 2} ${P.bottom} ${P.w / 2} fill`,
           borderImageWidth: `${P.top * k}px 50% ${P.bottom * k}px 50%`,
           borderImageRepeat: 'stretch',
-          padding: `${P.padTop * k}px ${68 * k}px ${72 * k}px`,
+          padding: `${P.padTop * k}px ${P.padX * k}px ${P.padBottom * k}px`,
           filter: 'drop-shadow(0 14px 24px rgba(107,39,71,.22))',
         }}
         aria-label="Edit"
@@ -299,9 +299,9 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
               onClick={() => setTab(t.id)}
               data-sfx="select"
               title={t.label}
-              className={`pxchip shrink-0 whitespace-nowrap px-0.5 text-[13px] [--bh:40px] ${tab === t.id ? 'flex-[2.2]' : 'flex-1'}`}
+              className={`pxchip h-11 shrink-0 whitespace-nowrap px-1 text-[14px] ${tab === t.id ? 'flex-[2]' : 'flex-1'}`}
             >
-              <PxIcon name={t.icon} size={16} />
+              <img src={t.icon} alt="" aria-hidden="true" draggable={false} className="h-6 w-6 shrink-0" />
               <span className={tab === t.id ? 'max-[360px]:sr-only' : 'sr-only'}>{t.label}</span>
             </button>
           ))}
@@ -311,7 +311,15 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
           {tab === 'layout' && (
             <LayoutPanel format={format} corner={corner} stamp={stamp} onFormat={setFormat} onCorner={setCorner} onStamp={onStamp} />
           )}
-          {tab === 'frame' && <FramePanel frame={frame} onFrame={setFrame} />}
+          {tab === 'frame' && (
+            <FramePanel
+              frame={frame}
+              onFrame={setFrame}
+              background={bg.kind === 'paper' ? bg.id : 'white'}
+              onBackground={(id) => setBg({ kind: 'paper', id })}
+              backgroundShown={format !== 'strip'}
+            />
+          )}
           {tab === 'filter' && (
             <FilterPanel
               filterId={filterId}
@@ -337,32 +345,34 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, onPrint, ini
           )}
         </div>
 
-        {/* the same as Classic's finished strip: one main button, round line icons under it */}
+        {/* one row of round icons, like Classic's finished strip; the main action is pink */}
         <LineIcons>
-          <div className="flex flex-col items-center gap-2.5 border-t-2 border-dashed border-[#efc6d3] pt-3">
+          <div className="flex items-center justify-center gap-3 border-t-2 border-dashed border-[#efc6d3] pt-3">
+            {onPrint && (
+              <button type="button" className="pxicon pxicon-main h-[50px] w-[50px]" onClick={doPrint} disabled={!ready || !!busy} aria-busy={busy === 'print'} aria-label="Print it" title="Print it" data-sfx="none">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M7 9V4.5h10V9M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17M7 14h10v6H7zM16.5 11.5h.01" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
-              className="pxbtn pxbtn-sm w-full max-w-[260px]"
-              onClick={onPrint ? doPrint : () => doExport('download')}
+              className={`pxicon h-[50px] w-[50px] ${onPrint ? '' : 'pxicon-main'}`}
+              onClick={() => doExport('download')}
               disabled={!ready || !!busy}
-              aria-busy={busy === 'print' || (!onPrint && busy === 'download')}
+              aria-busy={busy === 'download'}
+              aria-label="Download"
+              title="Download"
               data-sfx="none"
             >
-              {onPrint ? (busy === 'print' ? '…' : 'Print it') : busy === 'download' ? '…' : 'Download'}
+              <PxIcon name="download" size={20} />
             </button>
-            <div className="flex items-center justify-center gap-3">
-              {onPrint && (
-                <button type="button" className="pxicon" onClick={() => doExport('download')} disabled={!ready || !!busy} aria-label="Download" title="Download">
-                  <PxIcon name="download" size={20} />
-                </button>
-              )}
-              <button type="button" className="pxicon" onClick={() => doExport('share')} disabled={!ready || !!busy} aria-label="Share" title="Share">
-                <PxIcon name="share" size={20} />
-              </button>
-              <button type="button" className="pxicon" onClick={() => setConfirmReset(true)} aria-label="Start over" title="Start over">
-                <PxIcon name="retake" size={20} />
-              </button>
-            </div>
+            <button type="button" className="pxicon h-[50px] w-[50px]" onClick={() => doExport('share')} disabled={!ready || !!busy} aria-label="Share" title="Share">
+              <PxIcon name="share" size={20} />
+            </button>
+            <button type="button" className="pxicon h-[50px] w-[50px]" onClick={() => setConfirmReset(true)} aria-label="Start over" title="Start over">
+              <PxIcon name="retake" size={20} />
+            </button>
           </div>
         </LineIcons>
       </aside>

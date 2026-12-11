@@ -149,43 +149,58 @@
   }
 
   /* Pixel range slider with a heart thumb */
-  .pixel-ui .pxrange {
+  /* sliders: a rounded pink track that fills up to a glossy vector heart */
+  .pxrange {
     -webkit-appearance: none;
     appearance: none;
-    height: 26px;
+    height: 30px;
     background: transparent;
     cursor: pointer;
+    --p: 50%;
   }
-  .pixel-ui .pxrange::-webkit-slider-runnable-track {
+  .pxrange::-webkit-slider-runnable-track {
     height: 10px;
-    background: #ffd6e6;
-    border: 2px solid #9a3e67;
-    box-shadow: inset 0 -2px 0 #f6a9c6;
+    border-radius: 9999px;
+    border: 2px solid #b07a92;
+    background: linear-gradient(90deg, #f3b1c8 0%, #e795b4 var(--p), #fff4e8 var(--p));
+    box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.6);
   }
-  .pixel-ui .pxrange::-moz-range-track {
+  .pxrange::-moz-range-track {
     height: 6px;
-    background: #ffd6e6;
-    border: 2px solid #9a3e67;
+    border-radius: 9999px;
+    border: 2px solid #b07a92;
+    background: #fff4e8;
   }
-  .pixel-ui .pxrange::-webkit-slider-thumb {
+  .pxrange::-moz-range-progress {
+    height: 6px;
+    border-radius: 9999px;
+    background: #e795b4;
+  }
+  .pxrange::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 24px;
-    height: 22px;
-    margin-top: -8px;
+    width: 30px;
+    height: 28px;
+    margin-top: -11px;
     border: 0;
-    background: url('/assets/icons/heart.png') center / contain no-repeat;
-    image-rendering: pixelated;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FBD3E1'/%3E%3Cstop offset='1' stop-color='%23E98DB0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 27.5S3 19.6 3 10.4A6.6 6.6 0 0 1 16 7.6a6.6 6.6 0 0 1 13 2.8C29 19.6 16 27.5 16 27.5z' fill='url(%23g)' stroke='%236B2747' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8.2 9.2c.6-1.5 2-2.4 3.4-2.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.9'/%3E%3C/svg%3E") center / contain no-repeat;
+    filter: drop-shadow(0 3px 4px rgba(107, 39, 71, 0.25));
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1.5);
   }
-  .pixel-ui .pxrange::-moz-range-thumb {
-    width: 24px;
-    height: 22px;
+  .pxrange::-moz-range-thumb {
+    width: 30px;
+    height: 28px;
     border: 0;
-    border-radius: 0;
-    background: url('/assets/icons/heart.png') center / contain no-repeat;
-    image-rendering: pixelated;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FBD3E1'/%3E%3Cstop offset='1' stop-color='%23E98DB0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 27.5S3 19.6 3 10.4A6.6 6.6 0 0 1 16 7.6a6.6 6.6 0 0 1 13 2.8C29 19.6 16 27.5 16 27.5z' fill='url(%23g)' stroke='%236B2747' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8.2 9.2c.6-1.5 2-2.4 3.4-2.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.9'/%3E%3C/svg%3E") center / contain no-repeat;
   }
-  .pixel-ui .pxrange:disabled {
+  .pxrange:hover::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+  .pxrange:active::-webkit-slider-thumb {
+    transform: scale(0.95);
+  }
+  .pxrange:disabled {
     opacity: 0.45;
+    cursor: not-allowed;
   }
 
   .checkerboard {
@@ -407,7 +422,8 @@
     width: 30%;
     height: 6px;
   }
-  .pxicon[aria-pressed='true'] {
+  .pxicon[aria-pressed='true'],
+  .pxicon-main {
     --top: #fbd3e1;
     --mid: #f3b1c8;
     --bot: #e795b4;

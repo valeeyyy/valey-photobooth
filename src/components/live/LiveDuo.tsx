@@ -593,7 +593,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
             <PrinterMachine strips={raw} aspect={RAW_W / RAW_H} variant="xmas" onDone={() => setPrinted(true)} />
           </motion.div>
         ) : (
-        <div className="flex w-full flex-col items-center gap-4 lg:w-auto lg:flex-row lg:gap-8">
+        <div className="flex w-full flex-col items-center gap-4 lg:flex-1 lg:flex-row lg:justify-center lg:gap-8">
           {!wide && liveSlot !== null && <div className="w-full max-w-[560px]">{liveFrame}</div>}
           {!wide && shooting && lyric}
           <div className="flex items-start justify-center gap-4 sm:gap-6">
