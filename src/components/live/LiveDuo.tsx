@@ -100,7 +100,7 @@ async function rawStrip(pairs: string[]): Promise<string> {
 }
 
 function useWide() {
-  const q = '(min-width: 1024px)';
+  const q = '(min-width: 1024px) and (min-aspect-ratio: 5/4)'; // same as Tailwind's lg
   const [wide, setWide] = useState(() => matchMedia(q).matches);
   useEffect(() => {
     const m = matchMedia(q);

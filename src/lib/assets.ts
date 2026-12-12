@@ -48,17 +48,26 @@ export function cachedImage(src: string): HTMLImageElement | undefined {
   return img && img.complete && img.naturalWidth > 0 ? img : undefined;
 }
 
+const pending = new Map<string, Promise<HTMLImageElement>>();
+/** Load an image once; everyone asking for it while it loads gets the same promise. */
 export function preloadImage(src: string): Promise<HTMLImageElement> {
   const hit = cachedImage(src);
   if (hit) return Promise.resolve(hit);
-  return new Promise((resolve, reject) => {
-    const img = cache.get(src) ?? new Image();
-    cache.set(src, img);
-    img.decoding = 'async';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to load ' + src));
-    if (!img.src) img.src = src;
-  });
+  let p = pending.get(src);
+  if (!p) {
+    p = new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        cache.set(src, img);
+        resolve(img);
+      };
+      img.onerror = () => reject(new Error('Failed to load ' + src));
+      img.src = src;
+    }).finally(() => pending.delete(src));
+    pending.set(src, p);
+  }
+  return p;
 }
 
 /** Warm the cache for the images the UI needs right away. */

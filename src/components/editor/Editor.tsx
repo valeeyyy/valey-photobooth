@@ -367,7 +367,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
         }}
         aria-label="Edit"
       >
-        <div role="tablist" aria-label="Edit sections" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 pb-2 pt-2" onKeyDown={onTabKey}>
+        <div role="tablist" aria-label="Edit sections" className="no-scrollbar relative z-10 -mx-1 flex gap-1 overflow-x-auto px-1 pb-2 pt-2" onKeyDown={onTabKey}>
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -391,7 +391,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
           ))}
         </div>
 
-        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 pb-3 pt-3">
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="no-scrollbar relative z-0 min-h-0 flex-1 overflow-y-auto px-1 pb-3 pt-3 [contain:paint]">
           {tab === 'layout' && (
             <LayoutPanel format={format} corner={corner} stamp={stamp} onFormat={setFormat} onCorner={setCorner} onStamp={onStamp} extraToggle={extraToggle} />
           )}

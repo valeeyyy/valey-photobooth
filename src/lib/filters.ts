@@ -76,7 +76,7 @@ export const FILTERS: FilterDef[] = [
   },
   {
     id: 'flash',
-    name: 'Vintage Flash',
+    name: 'Vintage',
     flash: 0.75,
     vignette: 0.75,
     exposure: 1.06,
@@ -121,7 +121,7 @@ export const FILTERS: FilterDef[] = [
   },
   {
     id: 'xmas',
-    name: 'Warm Christmas',
+    name: 'Warm glow',
     mult: [1.12, 1.02, 0.85],
     exposure: 1.05,
     saturation: 1.08,
