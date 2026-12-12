@@ -2,31 +2,45 @@
 import { preloadImage } from './assets';
 
 export const STICKERS = {
-  // christmas set
+  // christmas set (lossless webp, cut from the sticker sheets)
   'bow-pink': 'Pink bow',
   'candy-cane': 'Candy cane',
+  candy: 'Candy',
+  stocking: 'Stocking',
   gingerbread: 'Gingerbread',
+  'gingerbread-cookie': 'Gingerbread & cookie',
+  'gingerbread-house': 'Gingerbread house',
   'pink-tree': 'Pink tree',
   'cake-slice': 'Cake slice',
+  'snow-globe': 'Snow globe',
   cocoa: 'Hot cocoa',
+  'cocoa-heart': 'Heart cocoa',
   snowflake: 'Snowflake',
   mitten: 'Mitten',
   gift: 'Gift',
   'cherry-bow': 'Cherry bow',
+  'ice-skates': 'Ice skates',
   'heart-ornament': 'Heart ornament',
   twinkle: 'Twinkle',
+  'twinkle-smile': 'Smiley twinkle',
+  wreath: 'Wreath',
   snowman: 'Snowman',
+  'snowman-earmuffs': 'Earmuff snowman',
   bell: 'Bell',
   'lip-gloss': 'Lip gloss',
   'teddy-santa': 'Santa teddy',
+  'teddy-sitting': 'Teddy with gift',
+  penguin: 'Penguin',
   'letter-heart': 'Heart letter',
   'cupcake-cream': 'Cream cupcake',
+  'cupcake-holly': 'Holly cupcake',
   mistletoe: 'Mistletoe',
   bauble: 'Bauble',
   candle: 'Candle',
   perfume: 'Perfume',
   reindeer: 'Reindeer',
   'strawberry-milk': 'Strawberry milk',
+  'strawberry-milk-straw': 'Milk with straw',
   bow: 'Bow',
   heart: 'Heart',
   strawberry: 'Strawberry',
@@ -68,7 +82,8 @@ export type StickerKind = keyof typeof STICKERS;
 export const STICKER_KINDS = Object.keys(STICKERS) as StickerKind[];
 
 export const stickerLabel = (k: StickerKind) => STICKERS[k];
-export const stickerUrl = (k: StickerKind) => `/assets/stickers/${k}.png`;
+const WEBP = new Set<string>(['bow-pink', 'candy-cane', 'candy', 'stocking', 'gingerbread', 'gingerbread-cookie', 'gingerbread-house', 'pink-tree', 'cake-slice', 'snow-globe', 'cocoa', 'cocoa-heart', 'snowflake', 'mitten', 'gift', 'cherry-bow', 'ice-skates', 'heart-ornament', 'twinkle', 'twinkle-smile', 'wreath', 'snowman', 'snowman-earmuffs', 'bell', 'lip-gloss', 'teddy-santa', 'teddy-sitting', 'penguin', 'letter-heart', 'cupcake-cream', 'cupcake-holly', 'mistletoe', 'bauble', 'candle', 'perfume', 'reindeer', 'strawberry-milk', 'strawberry-milk-straw']);
+export const stickerUrl = (k: StickerKind) => `/assets/stickers/${k}.${WEBP.has(k) ? 'webp' : 'png'}`;
 
 export interface Sticker {
   id: string;

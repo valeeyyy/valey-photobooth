@@ -1,7 +1,6 @@
 /**
- * Pixel-art assets (public/assets). All PNGs are rebuilt on their native
- * pixel grid and upscaled 8× (the gingham tile 4×, flash 2×) with
- * nearest-neighbour, so they stay crisp at any size.
+ * Image assets (public/assets): the page scenes, the printer machines, and the
+ * pixel-art countdown, flash and icon sprites.
  */
 const A = '/assets';
 
@@ -12,18 +11,9 @@ export const ASSETS = {
     christmas: { wide: `${A}/backgrounds/christmas-wide.jpg`, tall: `${A}/backgrounds/christmas-tall.jpg` },
     valentine: { wide: `${A}/backgrounds/valentine-wide.jpg`, tall: `${A}/backgrounds/valentine-tall.jpg` },
   },
-  gingham: `${A}/backgrounds/gingham-hearts.png`,
   printer: { pink: `${A}/printer/printer-pink.webp`, xmas: `${A}/printer/printer-xmas.webp` },
-  boothIdle: `${A}/booth/booth-idle.png`,
-  boothFlash: `${A}/booth/booth-flash.png`,
-  boothPrint: `${A}/booth/booth-print.png`,
-  boothMachine: `${A}/booth/booth-machine.png`,
-  camera: `${A}/decor/camera.png`,
-  rod: `${A}/decor/heart-rod.png`,
   countdown: { 3: `${A}/countdown/countdown-3.png`, 2: `${A}/countdown/countdown-2.png`, 1: `${A}/countdown/countdown-1.png` } as Record<number, string>,
   flash: [`${A}/effects/flash-spark.png`, `${A}/effects/flash-burst.png`, `${A}/effects/flash-burst-big.png`],
-  panelBow: `${A}/ui/panel-bow.png`,
-  plateBow: `${A}/ui/plate-bow.png`,
 } as const;
 
 export type IconName =
@@ -49,8 +39,6 @@ export type IconName =
 
 export const iconUrl = (name: IconName) => `${A}/icons/${name}.png`;
 
-/** Rod sprite geometry (native rows): the bar sits on rows 9–12 of 32. */
-export const ROD = { aspect: 357 / 32, barBottom: 13 / 32 };
 
 const cache = new Map<string, HTMLImageElement>();
 
@@ -76,15 +64,6 @@ export function preloadImage(src: string): Promise<HTMLImageElement> {
 /** Warm the cache for the images the UI needs right away. */
 export function preloadUi(): Promise<unknown> {
   const list = [
-    ASSETS.scenes.default.tall,
-    ASSETS.scenes.christmas.tall,
-    ASSETS.scenes.valentine.tall,
-    ASSETS.gingham,
-    ASSETS.boothIdle,
-    ASSETS.boothFlash,
-    ASSETS.boothPrint,
-    ASSETS.camera,
-    ASSETS.rod,
     ...Object.values(ASSETS.countdown),
     ...ASSETS.flash,
   ];

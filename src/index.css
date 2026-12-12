@@ -131,22 +131,6 @@
   /* --- Panels ------------------------------------------------------------- */
 
   /* Swatch / thumbnail tile with a pixel frame */
-  .pixel-ui .pxtile {
-    --px: 1.5px;
-    border-style: solid;
-    border-width: calc(4 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px));
-    border-image: url('/assets/ui/chip-ivory-9.png') 32 48 40 stretch;
-    background-clip: padding-box;
-    image-rendering: pixelated;
-    transition: transform 0.15s steps(2);
-  }
-  .pixel-ui .pxtile:hover {
-    transform: translateY(-2px);
-  }
-  .pixel-ui .pxtile[aria-pressed='true'],
-  .pixel-ui .pxtile[data-on='true'] {
-    border-image-source: url('/assets/ui/chip-pink-9.png');
-  }
 
   /* Pixel range slider with a heart thumb */
   /* sliders: a rounded pink track that fills up to a glossy vector heart */
@@ -523,7 +507,6 @@
 @media (prefers-reduced-motion: reduce) {
   .pxbtn,
   .pxchip,
-  .pxtile,
   .pxicon,
   .pxicon img {
     transition: none;

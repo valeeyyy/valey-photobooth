@@ -276,7 +276,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
           <div className="mt-6 flex flex-col gap-3">
             {phase === 'ready' && (
               <>
-                <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+                <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-[1.2fr_1fr]">
                   <button type="button" className="pxbtn pxbtn-lg w-full" onClick={start}>
                     Start
                   </button>
@@ -318,7 +318,7 @@ export function ClassicLive({ stream, layout, onShot, onEdit, onRetake }: Props)
         </motion.div>
 
         {/* right: the strip being shot, then the machine printing it */}
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex w-full flex-1 items-center justify-center lg:w-auto">
           {printing ? (
             <motion.div className="w-full max-w-[min(680px,calc((100dvh-120px)*0.944))]" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
               {strip ? (

@@ -14,6 +14,8 @@ import { useSharedEdit } from '../editor/useSharedEdit';
 import { PrinterMachine } from '../PrinterMachine';
 import { canShareFiles, downloadBlob } from '../../lib/export';
 import { PermissionGate } from '../PermissionGate';
+import { CARD } from '../Setup';
+import { forgetCameraConsent, hasCameraConsent, rememberCameraConsent } from '../../lib/cameraConsent';
 import { LiveVideo, PanelSkeleton, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
 import { PxIcon, Toast } from '../ui';
@@ -173,6 +175,22 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
   const startCamera = async () => {
     const ok = await camera.start();
     setGate(!ok);
+    if (!ok) forgetCameraConsent();
+  };
+
+  /** The camera popup shows only until the camera has been allowed once, in any tab. */
+  const pendingCamera = useRef<(() => Promise<void>) | null>(null);
+  const askCamera = async (then: () => Promise<void>) => {
+    unlockAudio();
+    if (await hasCameraConsent()) return then();
+    pendingCamera.current = then;
+    setGate(true);
+  };
+  const allowCamera = () => {
+    rememberCameraConsent();
+    const then = pendingCamera.current ?? startCamera;
+    pendingCamera.current = null;
+    void then();
   };
 
   const openBooth = async () => {
@@ -180,6 +198,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
     setPhase('board');
     const ok = await camera.start();
     setGate(!ok);
+    if (!ok) forgetCameraConsent();
     // without a camera you can still join; the room opens with no video
     if (!ok) await room.open();
   };
@@ -370,7 +389,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         stamp={stamp}
         onStamp={setStamp}
         onStartOver={() => againRef.current(true)}
-        initialBackground="scene-valentine"
+        initialBackground="heart-gingham"
         shared={connected ? edit.shared : undefined}
         extraToggle={{ label: 'Heart line', value: line, onChange: toggleLine }}
       />
@@ -445,7 +464,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-6 lg:flex-row lg:justify-between lg:gap-10">
         {/* left: the words and the buttons */}
         <motion.div
-          className="w-full max-w-[440px] rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:max-w-[380px] lg:p-8"
+          className={CARD}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -511,7 +530,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
               </div>
             )}
             {phase === 'intro' && (
-              <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => void openBooth()} data-sfx="none">
+              <button type="button" className="pxbtn pxbtn-lg w-full" onClick={() => void askCamera(openBooth)} data-sfx="none">
                 {guest ? 'Join' : 'Start the booth'}
               </button>
             )}
@@ -561,7 +580,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
                   </div>
                 )}
                 {!camOn && (
-                  <button type="button" className="pxlink self-start px-0" onClick={() => void startCamera()}>
+                  <button type="button" className="pxlink self-start px-0" onClick={() => void askCamera(startCamera)}>
                     Turn on my camera
                   </button>
                 )}
@@ -576,7 +595,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
 
         {/* right: the board where the photos are taken, then the machine printing the heart */}
         {(phase === 'printing' || phase === 'printed') && made ? (
-          <div className="flex flex-1 items-center justify-center">
+          <div className="flex w-full flex-1 items-center justify-center lg:w-auto">
             <motion.div className="w-full max-w-[min(680px,calc((100dvh-120px)*0.944))]" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
               <PrinterMachine
                 strips={[(line ? made.on : made.off).sheet]}
@@ -613,7 +632,7 @@ export function HeartBooth({ setVeil, setHome }: TabProps) {
         )}
       </div>
 
-      <PermissionGate open={gate} status={camera.status} error={camera.error} onAllow={() => void startCamera()} onClose={() => setGate(false)} />
+      <PermissionGate open={gate} status={camera.status} error={camera.error} onAllow={allowCamera} onClose={() => { pendingCamera.current = null; setGate(false); }} />
       <Toast message={toast} />
     </section>
   );

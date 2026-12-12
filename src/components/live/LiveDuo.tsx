@@ -12,6 +12,8 @@ import { stampDate } from '../../lib/util';
 import { Editor, type EditPatch } from '../editor/Editor';
 import { useSharedEdit } from '../editor/useSharedEdit';
 import { PermissionGate } from '../PermissionGate';
+import { CARD } from '../Setup';
+import { forgetCameraConsent, hasCameraConsent, rememberCameraConsent } from '../../lib/cameraConsent';
 import { PrinterMachine } from '../PrinterMachine';
 import { CountdownSprite, LiveVideo, PanelSkeleton, StatusDot } from '../shared';
 import type { TabProps } from '../tabs';
@@ -213,10 +215,17 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
     void preloadTrack();
   }, []);
 
+  /** The camera popup shows only until the camera has been allowed once, in any tab. */
+  const askThenEnter = async () => {
+    unlockAudio();
+    if (await hasCameraConsent()) return enter();
+    setGate(true);
+  };
   const enter = async () => {
     unlockAudio();
     const ok = await camera.start();
     if (!ok) {
+      forgetCameraConsent();
       setGate(true);
       return;
     }
@@ -413,8 +422,8 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
         stamp={stamp}
         onStamp={setStamp}
         onStartOver={() => againRef.current(true)}
-        initialFrame="xmas-gingham"
-        initialBackground="scene-christmas"
+        initialFrame="candy-cane-check"
+        initialBackground="christmas-bears"
         panel="xmas"
         shared={connected ? edit.shared : undefined}
       />
@@ -457,13 +466,13 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
   const pair = (i: number): [string | null, string | null] => (me === 'l' ? [mine[i], theirs[i]] : [theirs[i], mine[i]]);
 
   const line = phase === 'countdown' ? 'get ready…' : track.current.lines[shotIndex];
-  const lyric = (
-    <div className="w-full max-w-[560px] rounded-2xl bg-paper/85 px-5 py-4 backdrop-blur-sm lg:w-[210px] lg:bg-transparent lg:p-0 lg:backdrop-blur-none" aria-live="polite">
+  /** The line to sing: inside the card on wide screens, its own little card between the camera and the strips on phones. */
+  const lyric = (inCard: boolean) => (
+    <div className={inCard ? 'mt-6 border-t-2 border-dashed border-[#efc6d3] pt-5' : 'w-full max-w-[560px] rounded-2xl bg-paper/85 px-5 py-4 backdrop-blur-sm'} aria-live="polite">
       <AnimatePresence mode="wait">
         <motion.p
           key={`${shotIndex}-${line}`}
-          className="font-display text-[24px] font-bold uppercase leading-[1.05] text-ink lg:text-[28px]"
-          style={wide ? { textShadow: '0 2px 12px rgba(255,246,234,.9)' } : undefined}
+          className={`font-display font-bold uppercase leading-[1.05] text-ink ${inCard ? 'text-[30px]' : 'text-[24px]'}`}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
@@ -507,7 +516,7 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
       <div className={`relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center gap-6 lg:flex-row lg:items-center ${phase === 'printing' ? 'lg:justify-center lg:gap-16' : 'lg:justify-between lg:gap-10'}`}>
         {/* left: the words */}
         <motion.div
-          className={`w-full ${phase === 'printing' ? 'max-w-[440px] lg:max-w-[360px]' : shooting ? 'max-w-[440px] lg:max-w-[300px]' : 'max-w-[440px]'} rounded-3xl bg-paper/85 p-6 shadow-[0_10px_40px_rgba(107,39,71,.15)] backdrop-blur-sm lg:p-8`}
+          className={CARD}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -538,10 +547,11 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
             </p>
           )}
           {shooting && <p className="mt-3 text-[14px] font-bold uppercase tracking-wider text-rose-dark">pose {shotIndex + 1} of {N}</p>}
+          {shooting && wide && lyric(true)}
 
           <div className="mt-6 flex flex-col items-start gap-3">
             {(view === 'start' || view === 'join') && (
-              <button type="button" className="pxbtn pxbtn-lg" onClick={() => void enter()} data-sfx="none">
+              <button type="button" className="pxbtn pxbtn-lg" onClick={() => void askThenEnter()} data-sfx="none">
                 {view === 'join' ? 'Join' : 'Start the booth'}
               </button>
             )}
@@ -591,14 +601,14 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
         ) : (
         <div className="flex w-full flex-col items-center gap-4 lg:flex-1 lg:flex-row lg:justify-center lg:gap-8">
           {!wide && liveSlot !== null && <div className="w-full max-w-[560px]">{liveFrame}</div>}
-          {!wide && shooting && lyric}
+          {!wide && shooting && lyric(false)}
           <div className="flex items-start justify-center gap-4 sm:gap-6">
             {[0, 1].map((s) => (
               <motion.div
                 key={s}
                 className="flex flex-col gap-2.5 rounded-md bg-champagne p-2.5 sm:gap-3 sm:p-3.5"
                 style={{
-                  width: wide ? 'min(340px, calc((100dvh - 170px) / 2.15), calc((100vw - 760px) / 2))' : 'min(44vw, 240px)',
+                  width: wide ? 'min(340px, calc((100dvh - 170px) / 2.15), calc((100vw - 660px) / 2))' : 'min(44vw, 240px)',
                   boxShadow: '0 0 0 3px #9A3E67, 8px 10px 0 rgba(107,39,71,.18)',
                   rotate: s ? 1 : -1,
                 }}
@@ -637,7 +647,6 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
               </motion.div>
             ))}
           </div>
-          {wide && shooting && lyric}
         </div>
         )}
       </div>
@@ -646,7 +655,10 @@ export function LiveDuo({ setVeil, setHome }: TabProps) {
         open={gate}
         status={camera.status}
         error={camera.error}
-        onAllow={() => void (phase === 'intro' ? enter() : backToStage())}
+        onAllow={() => {
+          rememberCameraConsent();
+          void (phase === 'intro' ? enter() : backToStage());
+        }}
         onClose={() => setGate(false)}
       />
       <Toast message={toast} />

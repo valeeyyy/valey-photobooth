@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClassicLive } from './ClassicLive';
 import { Editor } from './editor/Editor';
 import { PermissionGate } from './PermissionGate';
+import { forgetCameraConsent, hasCameraConsent, rememberCameraConsent } from '../lib/cameraConsent';
 import { Setup } from './Setup';
 import { useCamera } from '../hooks/useCamera';
 import type { DateStamp } from '../lib/compose';
@@ -24,8 +25,6 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
   const [photos, setPhotos] = useState<string[]>([]);
   const [stamp, setStamp] = useState<DateStamp>(() => ({ show: true, text: stampDate(), font: 'rounded' }));
   const camera = useCamera();
-  // Set once the user has said yes in our own camera dialog this visit.
-  const consented = useRef(false);
 
 
   const enterBooth = useCallback(async () => {
@@ -34,19 +33,21 @@ export function ClassicBooth({ setVeil, setHome }: TabProps) {
       setGateOpen(false);
       setScreen('booth');
     } else {
+      forgetCameraConsent();
       setGateOpen(true); // shows the short error state + "Try again"
     }
   }, [camera]);
 
-  const requestCamera = useCallback(() => {
+  // the popup shows only until the camera has been allowed once, in any tab
+  const requestCamera = useCallback(async () => {
     unlockAudio();
-    if (consented.current) void enterBooth();
+    if (await hasCameraConsent()) void enterBooth();
     else setGateOpen(true);
   }, [enterBooth]);
 
   const handleAllow = useCallback(() => {
     unlockAudio();
-    consented.current = true;
+    rememberCameraConsent();
     void enterBooth();
   }, [enterBooth]);
 

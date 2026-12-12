@@ -3,7 +3,7 @@ import { STAMP_FONTS, type CanvasRenderOptions, type DateStamp, type Format } fr
 import { downloadBlob, exportFilename, renderPng, shareBlob } from '../../lib/export';
 import { applyFilter, FILTER_MAP, FILTERS, type FilterId } from '../../lib/filters';
 import type { StripLayout } from '../../lib/layout';
-import type { PaperId } from '../../lib/patterns';
+import { preloadPaper, type PaperId } from '../../lib/patterns';
 import { loadStickerImages, type Sticker, type StickerKind } from '../../lib/stickers';
 import { preloadUi } from '../../lib/assets';
 import { sfx } from '../../lib/sound';
@@ -94,8 +94,10 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
   const deferredIntensity = useDeferredValue(intensity);
   const [frame, setFrame] = useState<PaperId>(initialFrame ?? 'white');
   const [corner, setCorner] = useState(0);
-  const [bg, setBg] = useState<Bg>({ kind: 'paper', id: initialBackground ?? 'pixel-gingham' });
+  const [bg, setBg] = useState<Bg>({ kind: 'paper', id: initialBackground ?? 'pink-gingham' });
   const [assetsReady, setAssetsReady] = useState(false);
+  /** Bumped when a frame / background wallpaper finishes loading, so the preview redraws with it. */
+  const [paperTick, setPaperTick] = useState(0);
   const [custom] = useState<{ url: string; img: HTMLImageElement } | null>(null);
   const [stickers, setStickers] = useState<Sticker[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -160,6 +162,15 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
     return out;
   }, [images, layout.aspect, fontsVersion]);
 
+  const bgPaper = bg.kind === 'paper' ? bg.id : 'white';
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([preloadPaper(frame), preloadPaper(bgPaper)]).then(() => alive && setPaperTick((t) => t + 1));
+    return () => {
+      alive = false;
+    };
+  }, [frame, bgPaper]);
+
   const renderOpts: CanvasRenderOptions = useMemo(
     () => ({
       layout,
@@ -173,7 +184,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
         bg.kind === 'image' && custom ? { kind: 'image', img: custom.img } : { kind: 'paper', id: bg.kind === 'paper' ? bg.id : 'white' },
     }),
     // fontsVersion: new object (and redraw) once fonts arrive
-    [layout, filtered, frame, corner, stamp, stickers, stickerImages, bg, custom, fontsVersion, assetsReady],
+    [layout, filtered, frame, corner, stamp, stickers, stickerImages, bg, custom, fontsVersion, assetsReady, paperTick],
   );
 
   const addSticker = (kind: StickerKind) => {
@@ -208,6 +219,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
     if (!ready || busy) return;
     setBusy(mode);
     try {
+      await Promise.all([preloadPaper(frame), preloadPaper(bgPaper)]);
       const blob = await renderPng(format, renderOpts);
       const name = exportFilename();
       if (mode === 'share') {
@@ -320,7 +332,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
   return (
     <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-10 lg:pb-6">
       {/* Preview — on phones it fills the space above the bottom sheet */}
-      <div className="relative h-[calc(54dvh-64px)] min-h-[240px] lg:h-[calc(100dvh-96px)]">
+      <div className="relative h-[calc(46dvh-64px)] min-h-[220px] lg:h-[calc(100dvh-96px)]">
         <div ref={previewRef} className="absolute inset-2 sm:inset-6">
           {ready ? (
             <PreviewCanvas
@@ -342,7 +354,7 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
       {/* Side panel / bottom sheet */}
       <aside
         ref={panelRef}
-        className="fixed inset-x-1 bottom-0 z-30 flex h-[46dvh] flex-col lg:relative lg:inset-auto lg:mt-2 lg:h-[calc(100dvh-110px)]"
+        className="fixed inset-x-1 bottom-0 z-30 flex h-[54dvh] flex-col sm:inset-x-auto sm:left-1/2 sm:w-[min(560px,calc(100vw-8px))] sm:-translate-x-1/2 lg:relative lg:inset-auto lg:left-auto lg:mt-2 lg:h-[calc(100dvh-110px)] lg:w-auto lg:translate-x-0"
         style={{
           borderStyle: 'solid',
           borderWidth: 0,
