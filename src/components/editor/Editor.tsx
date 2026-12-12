@@ -3,7 +3,7 @@ import { STAMP_FONTS, type CanvasRenderOptions, type DateStamp, type Format } fr
 import { downloadBlob, exportFilename, renderPng, shareBlob } from '../../lib/export';
 import { applyFilter, FILTER_MAP, FILTERS, type FilterId } from '../../lib/filters';
 import type { StripLayout } from '../../lib/layout';
-import { preloadPaper, type PaperId } from '../../lib/patterns';
+import { preloadPaper, preloadPaperThumb, type PaperId } from '../../lib/patterns';
 import { loadStickerImages, type Sticker, type StickerKind } from '../../lib/stickers';
 import { preloadUi } from '../../lib/assets';
 import { sfx } from '../../lib/sound';
@@ -165,7 +165,10 @@ function EditorInner({ photos, layout, stamp, onStamp, onStartOver, initialFrame
   const bgPaper = bg.kind === 'paper' ? bg.id : 'white';
   useEffect(() => {
     let alive = true;
-    void Promise.all([preloadPaper(frame), preloadPaper(bgPaper)]).then(() => alive && setPaperTick((t) => t + 1));
+    const tick = () => alive && setPaperTick((t) => t + 1);
+    // show the small swatch image straight away, then swap in the sharp one when it arrives
+    void Promise.all([preloadPaperThumb(frame), preloadPaperThumb(bgPaper)]).then(tick);
+    void Promise.all([preloadPaper(frame), preloadPaper(bgPaper)]).then(tick);
     return () => {
       alive = false;
     };

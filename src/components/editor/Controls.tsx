@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { FORMAT_INFO, STAMP_FONTS, type DateStamp, type Format, type StampFont } from '../../lib/compose';
 import { FILTERS, type FilterId } from '../../lib/filters';
-import { PAPER_LIST, paperSwatchStyle, type PaperId } from '../../lib/patterns';
+import { PAPER_LIST, paperSwatchStyle, preloadPaper, type PaperId } from '../../lib/patterns';
 import { STICKER_KINDS, stickerLabel, stickerUrl, type Sticker, type StickerKind } from '../../lib/stickers';
 import { PxIcon } from '../ui';
 
@@ -197,7 +197,18 @@ function Swatches({ value, onChange }: { value: PaperId | null; onChange: (id: P
       {PAPER_LIST.map((p) => {
         const on = value === p.id;
         return (
-          <button key={p.id} type="button" aria-pressed={on} title={p.label} data-sfx="select" onClick={() => onChange(p.id)} className="group text-left">
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={on}
+            title={p.label}
+            data-sfx="select"
+            // start downloading the sharp image the moment the pointer arrives, before the click lands
+            onPointerEnter={() => void preloadPaper(p.id)}
+            onPointerDown={() => void preloadPaper(p.id)}
+            onClick={() => onChange(p.id)}
+            className="group text-left"
+          >
             <span data-on={on} className="itile aspect-square" style={paperSwatchStyle(p.id)} />
             <span className={`mt-1 block truncate text-[12px] ${on ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{p.label}</span>
           </button>

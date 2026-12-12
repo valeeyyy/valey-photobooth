@@ -82,6 +82,11 @@ export function preloadPaper(id: string): Promise<unknown> {
   const def = paperDef(id);
   return def.image ? preloadImage(def.image.src).catch(() => undefined) : Promise.resolve();
 }
+/** The small swatch image: tiny, usually already loaded by the swatch grid, so a picked paper shows at once. */
+export function preloadPaperThumb(id: string): Promise<unknown> {
+  const def = paperDef(id);
+  return def.image ? preloadImage(def.image.thumb).catch(() => undefined) : Promise.resolve();
+}
 
 /** Fill a rectangle (in the current transform) with the given paper. */
 export function fillPaper(ctx: Ctx, id: string, x: number, y: number, w: number, h: number): void {
@@ -89,8 +94,10 @@ export function fillPaper(ctx: Ctx, id: string, x: number, y: number, w: number,
   ctx.save();
   ctx.fillStyle = def.color;
   ctx.fillRect(x, y, w, h);
-  const im = def.image ? cachedImage(def.image.src) : undefined;
-  if (def.image && !im) void preloadPaper(id);
+  // the sharp image if it's here, else the small swatch one while the sharp one downloads
+  const full = def.image ? cachedImage(def.image.src) : undefined;
+  if (def.image && !full) void preloadPaper(id);
+  const im = full ?? (def.image ? cachedImage(def.image.thumb) : undefined);
   if (im) {
     ctx.beginPath();
     ctx.rect(x, y, w, h);
