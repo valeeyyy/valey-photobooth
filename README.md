@@ -1,4 +1,4 @@
-# 📸 photobooth
+# valey-photobooth
 
 A cozy Christmas photobooth that runs entirely in your browser. Take a strip on your own, pose with someone in another city, or draw one big heart together across nine photos. Then decorate it with frames, filters and stickers, and watch it print out of a little pink machine.
 
@@ -63,41 +63,6 @@ npm run build
 
 The static site goes to `dist/`. On Vercel or Netlify, use build command `npm run build` and output directory `dist`.
 
-## Layout on every screen
-
-- **Desktop and landscape tablets:** the card or editor panel sits beside the preview.
-- **Phones and portrait tablets (including iPad Pro):** everything stacks top to bottom, and the editor panel becomes a bottom sheet.
-
-## Project structure
-
-```
-src/
-  App.tsx                    tab shell, scene background, header
-  hooks/useCamera.ts         camera start/stop and error messages
-  components/
-    Header.tsx               booth tabs and sound toggle
-    Setup.tsx                Classic setup card (photos, layout)
-    ClassicBooth.tsx         Classic flow: setup → camera → booth → print → editor
-    ClassicLive.tsx          the live camera booth with countdown and flash
-    PrinterMachine.tsx       the pink machine the strip prints out of
-    live/LiveDuo.tsx         Christmas two-person booth, song-timed shots
-    heart/HeartBooth.tsx     Heart 3×3 board and heart line
-    editor/Editor.tsx        the editor shared by all three booths
-    editor/Controls.tsx      Layout, Frame, Filter and Stickers panels
-    editor/useSharedEdit.ts  live editing together between two browsers
-  lib/
-    compose.ts               draws the final strip (preview = export)
-    layout.ts                exact strip and photo sizes
-    patterns.ts              frame and background wallpapers
-    filters.ts               photo filters
-    stickers.ts              sticker list
-    room.ts                  PeerJS rooms and messages
-    track.ts                 the Christmas song timing
-    cameraConsent.ts         remembers that the camera was allowed
-public/assets/               backgrounds, papers, stickers, icons, printer art
-design/                      original scene art and the prompts used to make it
-```
-
 ## How it works
 
 - **The preview is the export.** The on-screen preview and the downloaded image use the same `renderCanvas` function, so what you see is exactly what you save.
@@ -111,12 +76,6 @@ design/                      original scene art and the prompts used to make it
 - Every control is a real button with a label; popups trap focus and close with Esc; editor tabs work with the arrow keys.
 - Stickers work from the keyboard: arrows move (Shift moves farther), + / − resize, [ and ] rotate, Delete removes, Esc deselects.
 - With reduced motion turned on, the print animation becomes a simple fade.
-
-## The Christmas song
-
-The Christmas booth plays `public/audio/xmas-song.mp3`, starting at the timestamp set in `src/lib/track.ts`. The end of each of the 8 lines was timed from a word-by-word transcription (faster-whisper), so every photo lands right after its line is sung.
-
-To use a different song, replace the file with one you have the right to use, then update `offset` (where the first line starts) and the second each line ends in `src/lib/track.ts`. If the song can't load, the booth falls back to a soft 8-bit Jingle Bells (public domain), synthesized in `src/lib/song.ts`.
 
 ## Good to know
 
